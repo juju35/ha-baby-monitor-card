@@ -1,0 +1,98 @@
+// The mock nursery of the screenshots and animations: a Tapo C840 baby camera (ha-tapo) with its night light, crying and
+// motion sensors, detection settings, a thermometer on the same device, and Baby Buddy. Neutral data, no names. The
+// clock is fixed, so that a capture only changes when the card does: 8 December 2026 at 02:00 (14:00 for the nap).
+const at = (h, m = 0) => new Date(2026, 11, h < 12 && h >= 0 ? 8 : 7, h, m).getTime();
+const st = (entity_id, state, attributes = {}, last_changed = "2026-12-08T00:30:00Z") => ({ entity_id, state, attributes, last_changed });
+
+// `scene`: calm (asleep, the night light on), crying (for 1 min), noise (a nap in the afternoon, some noise), offline.
+const SCENES = {
+  calm: { now: at(2) },
+  crying: { now: at(2) },
+  noise: { now: new Date(2026, 11, 8, 14, 0).getTime() },
+  offline: { now: at(2) },
+};
+
+export const nowOf = (scene) => SCENES[scene].now;
+
+// The night's crying, as Home Assistant's minimal history (seconds): a cry at 23:10, one 48 min ago; for the crying
+// scene, the one going on.
+const cryHistory = (scene) => {
+  const now = SCENES[scene].now;
+  const s = (ms) => Math.round(ms / 1000);
+  if (scene === "noise") return [{ s: "off", lu: s(now - 3 * 3600000) }];
+  const list = [
+    { s: "off", lu: s(now - 8 * 3600000) },
+    { s: "on", lu: s(at(23, 10)) },
+    { s: "off", lu: s(at(23, 15)) },
+    { s: "on", lu: s(now - 48 * 60000) },
+    { s: "off", lu: s(now - 46 * 60000) },
+  ];
+  if (scene === "crying") list.push({ s: "on", lu: s(now - 60000) });
+  return list;
+};
+const soundHistory = (scene) => {
+  const now = SCENES[scene].now;
+  const s = (ms) => Math.round(ms / 1000);
+  return [
+    { s: "32", lu: s(now - 8 * 3600000) },
+    { s: "61", lu: s(now - 22 * 60000) },
+    { s: "35", lu: s(now - 19 * 60000) },
+    ...(scene === "noise" ? [{ s: "58", lu: s(now - 6 * 60000) }] : []),
+  ];
+};
+
+// The page's clock and the card's callWS, as script source: window.Date fixed at the scene's time, window.__ws answering
+// the history requests.
+export const pageScript = (scene) => `(() => {
+  const N = ${SCENES[scene].now};
+  const R = Date;
+  window.Date = class extends R {
+    constructor(...a) { super(...(a.length ? a : [N])); }
+    static now() { return N; }
+  };
+  const H = { "binary_sensor.nursery_baby_cry": ${JSON.stringify(cryHistory(scene))}, "sensor.nursery_sound_level": ${JSON.stringify(soundHistory(scene))} };
+  window.__ws = async (msg) => Object.fromEntries((msg.entity_ids || []).filter((id) => H[id]).map((id) => [id, H[id]]));
+})();`;
+
+// The camera's still: a crib in night vision (grey), or by day.
+const picture = (day) => {
+  const bg = day ? "#d9d4cc" : "#2b2b2b";
+  const fg = day ? "#b7aea2" : "#4a4a4a";
+  const hi = day ? "#f1ece4" : "#6a6a6a";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="${bg}"/><rect x="40" y="40" width="240" height="120" rx="8" fill="${fg}"/><ellipse cx="170" cy="112" rx="70" ry="22" fill="${hi}"/><circle cx="96" cy="104" r="15" fill="${hi}"/>${Array.from({ length: 12 }, (_, i) => `<rect x="${48 + i * 20}" y="40" width="4" height="120" fill="${bg}" opacity=".7"/>`).join("")}</svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+};
+
+export const setup = (s) => {
+  const scene = s.scene;
+  const now = SCENES[scene].now;
+  const day = scene === "noise";
+  const reg = (id, extra = {}) => ({ entity_id: id, device_id: "c840", platform: "tapo_cameras", ...extra });
+  const states = {
+    "camera.nursery": st("camera.nursery", scene === "offline" ? "unavailable" : "idle", { friendly_name: "Nursery", entity_picture: picture(day) }, new Date(now - 12 * 60000).toISOString()),
+    "binary_sensor.nursery_baby_cry": st("binary_sensor.nursery_baby_cry", scene === "crying" ? "on" : "off", { device_class: "sound" }, new Date(now - 60000).toISOString()),
+    "binary_sensor.nursery_motion": st("binary_sensor.nursery_motion", scene === "crying" ? "on" : "off", { device_class: "motion" }),
+    "sensor.nursery_sound_level": st("sensor.nursery_sound_level", scene === "noise" ? "58" : "34", { device_class: "sound_pressure", unit_of_measurement: "dB" }),
+    "light.nursery_night_light": st("light.nursery_night_light", day ? "off" : "on", { brightness: 51 }),
+    "switch.nursery_microphone_mute": st("switch.nursery_microphone_mute", "off"),
+    "switch.nursery_privacy_mode": st("switch.nursery_privacy_mode", "off"),
+    "switch.nursery_smart_track_baby": st("switch.nursery_smart_track_baby", "on"),
+    "switch.nursery_face_cover_detection": st("switch.nursery_face_cover_detection", "on"),
+    "select.nursery_baby_cry_detection": st("select.nursery_baby_cry_detection", "normal"),
+    "select.nursery_baby_sleep_detection": st("select.nursery_baby_sleep_detection", "high"),
+    "select.nursery_baby_leave_detection": st("select.nursery_baby_leave_detection", "normal"),
+    "select.nursery_safe_fence_detection": st("select.nursery_safe_fence_detection", "off"),
+    "sensor.nursery_temperature": st("sensor.nursery_temperature", day ? "21.6" : "20.4", { device_class: "temperature", unit_of_measurement: "°C" }),
+    "sensor.nursery_humidity": st("sensor.nursery_humidity", day ? "38" : "48", { device_class: "humidity", unit_of_measurement: "%" }),
+    "sensor.baby_last_feeding": st("sensor.baby_last_feeding", new Date(now - 135 * 60000).toISOString(), { device_class: "timestamp" }),
+    "sensor.baby_last_diaper_change": st("sensor.baby_last_diaper_change", new Date(now - 65 * 60000).toISOString(), { device_class: "timestamp" }),
+  };
+  const entities = Object.fromEntries(Object.keys(states).map((id) => [id, reg(id)]));
+  entities["sensor.baby_last_feeding"] = { entity_id: "sensor.baby_last_feeding", platform: "babybuddy" };
+  entities["sensor.baby_last_diaper_change"] = { entity_id: "sensor.baby_last_diaper_change", platform: "babybuddy" };
+  return {
+    hass: { language: "en", locale: { language: "en" }, entities, devices: { c840: { id: "c840" } }, areas: {}, states },
+    config: { device: "c840", ...s.config },
+    open: s.open,
+  };
+};

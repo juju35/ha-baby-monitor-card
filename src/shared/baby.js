@@ -1,0 +1,202 @@
+// ── Baby monitor: entities, status, sound ribbon, night ───────────────────────
+// The card works on top of any baby monitor integration: the entities of one device (or one area) are sorted into
+// roles by their domain, device class and name (entity id and translation key), and `entities:` in the config sets
+// or replaces any of them. Baby Buddy's last feed and diaper sensors are found anywhere.
+
+// Role → how to find it among the device's entities: domains, device classes, and a pattern on the name.
+const BM_RULES = {
+  camera: { domains: ["camera"] },
+  cry: { domains: ["binary_sensor"], name: /cry|crying|pleur|weinen|llanto/ },
+  face_cover: { domains: ["binary_sensor"], name: /face.?cover/ },
+  leave: { domains: ["binary_sensor"], name: /baby.?leave|out.?of.?(crib|bed)/ },
+  fence: { domains: ["binary_sensor"], name: /fence/ },
+  sound: { domains: ["binary_sensor", "sensor"], classes: ["sound", "sound_pressure"], name: /sound|noise|volume_level|decibel/, not: /cry|detection$/ },
+  motion: { domains: ["binary_sensor"], classes: ["motion", "occupancy", "moving"], name: /motion|movement/, not: /cry/ },
+  temperature: { domains: ["sensor"], classes: ["temperature"] },
+  humidity: { domains: ["sensor"], classes: ["humidity"] },
+  night_light: { domains: ["light"], prefer: /night/, not: /spotlight|floodlight/ },
+  lullaby: { domains: ["media_player", "switch", "script"], name: /lullab|music|melod|white.?noise|sound_machine/, any: ["media_player"] },
+  mute: { domains: ["switch"], name: /mute/ },
+  privacy: { domains: ["switch"], name: /privacy/ },
+  heart_rate: { domains: ["sensor"], name: /heart|pulse|bpm/ },
+  oxygen: { domains: ["sensor"], name: /oxygen|spo2|o2_sat|saturation/ },
+  sleep: { domains: ["binary_sensor", "sensor"], name: /sleep|asleep/, not: /detection$|statistic/ },
+  track: { domains: ["switch"], name: /track.*baby|baby.*track/ },
+  // The camera's detection settings (Tapo C840 with ha-tapo: selects off / low / normal / high, a switch for the face).
+  det_cry: { domains: ["select"], name: /cry.*detection/ },
+  det_face: { domains: ["switch", "select"], name: /face.?cover.*detection/ },
+  det_sleep: { domains: ["select", "switch"], name: /sleep.*detection/ },
+  det_leave: { domains: ["select", "switch"], name: /leave.*detection/ },
+  det_fence: { domains: ["select", "switch"], name: /fence.*detection/ },
+};
+export const BM_DETECTIONS = ["det_cry", "det_face", "det_sleep", "det_leave", "det_fence"];
+export const BM_ROLES = [...Object.keys(BM_RULES), "last_feed", "last_diaper"];
+// Night light, lullaby and mute: the roles a tap changes.
+const BM_ON = new Set(["on", "playing", "open", "true", "asleep", "sleeping", "crying", "detected"]);
+const BM_GONE = new Set(["unavailable", "unknown"]);
+
+const bmDomain = (id) => id.split(".")[0];
+const bmName = (hass, id) => `${id} ${hass.entities?.[id]?.translation_key ?? ""}`.toLowerCase();
+export const bmIsOn = (state) => BM_ON.has(String(state?.state ?? state ?? "").toLowerCase());
+export const bmGone = (state) => !state || BM_GONE.has(state.state);
+
+// The entity ids the card looks at: the device's, else the area's (entities in it, or on a device in it).
+const bmCandidates = (hass, config) => {
+  const reg = hass.entities ?? {};
+  const ids = Object.keys(hass.states ?? {});
+  if (config.device) return ids.filter((id) => reg[id]?.device_id === config.device && !reg[id]?.hidden);
+  if (config.area) {
+    const devArea = (d) => hass.devices?.[d]?.area_id;
+    return ids.filter((id) => {
+      const e = reg[id];
+      return e && !e.hidden && (e.area_id ? e.area_id === config.area : devArea(e.device_id) === config.area);
+    });
+  }
+  return [];
+};
+
+const bmMatch = (hass, id, rule) => {
+  if (!rule.domains.includes(bmDomain(id))) return false;
+  const name = bmName(hass, id);
+  if (rule.not?.test(name)) return false;
+  if (rule.any?.includes(bmDomain(id))) return true;
+  const dc = hass.states[id]?.attributes?.device_class;
+  if (rule.classes?.includes(dc)) return true;
+  if (rule.name) return rule.name.test(name);
+  return !rule.classes;
+};
+
+// Role → entity id. A role set in `entities:` wins; an entity takes one role only (the first rule that claims it).
+export const bmRoles = (hass, config) => {
+  const set = config.entities ?? {};
+  const roles = {};
+  const taken = new Set(Object.values(set).filter(Boolean));
+  const candidates = bmCandidates(hass, config).filter((id) => !taken.has(id));
+  for (const [role, rule] of Object.entries(BM_RULES)) {
+    if (set[role] !== undefined) continue;
+    const found = candidates.filter((id) => !taken.has(id) && bmMatch(hass, id, rule));
+    const pick = (rule.prefer && found.find((id) => rule.prefer.test(bmName(hass, id)))) || found[0];
+    if (pick) {
+      roles[role] = pick;
+      taken.add(pick);
+    }
+  }
+  // Baby Buddy: one child's last feed and last diaper change, wherever they are.
+  const bb = Object.keys(hass.states ?? {}).filter((id) => hass.entities?.[id]?.platform === "babybuddy" && bmDomain(id) === "sensor");
+  if (set.last_feed === undefined) roles.last_feed = bb.find((id) => /feed/.test(id));
+  if (set.last_diaper === undefined) roles.last_diaper = bb.find((id) => /diaper|change/.test(id));
+  for (const [role, id] of Object.entries(set)) if (id && BM_ROLES.includes(role)) roles[role] = id;
+  for (const role of Object.keys(roles)) if (!roles[role] || !hass.states[roles[role]]) delete roles[role];
+  return roles;
+};
+
+// A number from a state, or null.
+export const bmNum = (state) => {
+  const n = Number.parseFloat(state?.state);
+  return Number.isFinite(n) ? n : null;
+};
+
+// The card's status, from the most to the least urgent: offline, face covered, out of the crib, safe fence crossed,
+// crying, privacy, noise, calm.
+export const bmStatus = (hass, roles, config = {}) => {
+  const s = (role) => (roles[role] ? hass.states[roles[role]] : undefined);
+  const main = s("camera") ?? s("cry") ?? s("sound") ?? s("temperature");
+  if (!main || bmGone(main)) return "offline";
+  if (bmIsOn(s("face_cover"))) return "face";
+  if (bmIsOn(s("leave"))) return "leave";
+  if (bmIsOn(s("fence"))) return "fence";
+  if (bmIsOn(s("cry"))) return "crying";
+  if (bmIsOn(s("privacy"))) return "privacy";
+  if (bmLoud(s("sound"), config)) return "noise";
+  return "calm";
+};
+
+// A sound sensor heard something: on for a binary sensor, above `noise_threshold` (dB) for a level.
+export const bmLoud = (state, config = {}) => {
+  if (!state || bmGone(state)) return false;
+  if (bmDomain(state.entity_id) === "binary_sensor") return bmIsOn(state);
+  const n = bmNum(state);
+  return n != null && n >= (Number(config.noise_threshold) || 50);
+};
+
+// The ideal range of a reading: `[min, max]` from the config, else the default (°F converted).
+export const bmRange = (value, fallback, unit) => {
+  if (Array.isArray(value) && value.length === 2 && value.every((v) => Number.isFinite(Number(v)))) return value.map(Number);
+  if (unit === "°F") return fallback.map((c) => Math.round((c * 9) / 5 + 32));
+  return fallback;
+};
+
+// ── History ──
+// Home Assistant's minimal history: `{ entity_id: [{ s: state, lu: seconds }, …] }`, the first entry being the state at
+// the start. Turned into [from, to, on] spans (ms) for an entity, `on` telling whether it counts.
+export const bmSpans = (list, end, isOn) => {
+  const spans = [];
+  for (let i = 0; i < (list?.length ?? 0); i++) {
+    const from = (list[i].lu ?? list[i].lc ?? 0) * 1000;
+    const to = i + 1 < list.length ? (list[i + 1].lu ?? list[i + 1].lc) * 1000 : end;
+    spans.push([from, Math.max(from, to), isOn(list[i].s)]);
+  }
+  return spans;
+};
+
+const bmOverlaps = (spans, from, to) => spans.some(([a, b, on]) => on && a < to && b > from);
+
+// The sound ribbon: `count` buckets over the last `minutes`, each 3 (crying), 2 (noise) or 1 (calm); null without any
+// crying or sound sensor.
+export const bmRibbon = (history, roles, now, config = {}, { minutes = 60, count = 12 } = {}) => {
+  if (!roles.cry && !roles.sound) return null;
+  const cry = bmSpans(history?.[roles.cry], now, bmIsOn);
+  const soundIsOn = roles.sound && bmDomain(roles.sound) === "sensor"
+    ? (v) => Number.parseFloat(v) >= (Number(config.noise_threshold) || 50)
+    : bmIsOn;
+  const sound = bmSpans(history?.[roles.sound], now, soundIsOn);
+  const size = (minutes * 60000) / count;
+  const start = now - minutes * 60000;
+  return Array.from({ length: count }, (_, i) => {
+    const a = start + i * size;
+    const b = a + size;
+    return bmOverlaps(cry, a, b) ? 3 : bmOverlaps(sound, a, b) ? 2 : 1;
+  });
+};
+
+// When the night began: today's `night_start` ("19:00") once past, else yesterday's.
+export const bmNightStart = (now, at = "19:00") => {
+  const [h, m] = String(at).split(":").map((n) => Number.parseInt(n, 10) || 0);
+  const d = new Date(now);
+  d.setHours(h, m, 0, 0);
+  if (d.getTime() > now) d.setDate(d.getDate() - 1);
+  return d.getTime();
+};
+
+// The night so far, as segments [from, to, kind] (kind: "cry", "noise", "awake", "asleep" or "calm"), with the time
+// asleep and the number of cries. A sleep sensor gives asleep / awake; crying and noise show over it.
+export const bmNight = (history, roles, start, now, config = {}) => {
+  const cry = bmSpans(history?.[roles.cry], now, bmIsOn).filter(([, b, on]) => on && b > start);
+  const soundIsOn = roles.sound && bmDomain(roles.sound) === "sensor"
+    ? (v) => Number.parseFloat(v) >= (Number(config.noise_threshold) || 50)
+    : bmIsOn;
+  const sound = bmSpans(history?.[roles.sound], now, soundIsOn).filter(([, b, on]) => on && b > start);
+  const sleep = roles.sleep ? bmSpans(history?.[roles.sleep], now, bmIsOn).filter(([, b]) => b > start) : null;
+  // Edges of every span, clipped to the night.
+  const edges = new Set([start, now]);
+  for (const [a, b] of [...cry, ...sound, ...(sleep ?? [])]) {
+    if (a > start && a < now) edges.add(a);
+    if (b > start && b < now) edges.add(b);
+  }
+  const points = [...edges].sort((x, y) => x - y);
+  const segs = [];
+  let asleep = 0;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [a, b] = [points[i], points[i + 1]];
+    const mid = (a + b) / 2;
+    const inSpans = (spans) => spans.some(([x, y]) => x <= mid && y > mid);
+    const sleeping = sleep ? sleep.some(([x, y, on]) => on && x <= mid && y > mid) : null;
+    const kind = inSpans(cry) ? "cry" : inSpans(sound) ? "noise" : sleeping === null ? "calm" : sleeping ? "asleep" : "awake";
+    // A cry is not sleep, whatever the sleep sensor says.
+    if (sleeping && kind !== "cry") asleep += b - a;
+    const last = segs.at(-1);
+    if (last && last[2] === kind) last[1] = b;
+    else segs.push([a, b, kind]);
+  }
+  return { segs, start, now, asleep: sleep ? asleep : null, cries: cry.length };
+};
