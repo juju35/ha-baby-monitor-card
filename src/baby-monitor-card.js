@@ -1260,7 +1260,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
   }
 
   _miniActions(m) {
-    const buttons = this._toggles(m, ["light", "lullaby", "mute"]).map(
+    const buttons = this._toggles(m, ["light", "lullaby", "mute", "track"]).map(
       ([k, icon, on]) =>
         `<button class="ma${on ? " on" : ""}" data-k="${k}" aria-pressed="${on}" title="${rcEsc(this._t(`a_${k}`))}" aria-label="${rcEsc(this._t(`a_${k}`))}"><ha-icon icon="${icon}"></ha-icon></button>`,
     );

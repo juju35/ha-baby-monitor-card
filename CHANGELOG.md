@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.3 - 2026-12-08
+
+### Fixes
+- **Tracking in the folded mini card**: a round button next to the microphone toggles the camera's tracking (ha-tapo's *Auto track* on the C840, now that ha-tapo 1.4.1 no longer creates its baby tracking switch), as the full card's Tracking button does; it lights up while on.
+
 ## 1.2.2 - 2026-12-08
 
 ### Fixes

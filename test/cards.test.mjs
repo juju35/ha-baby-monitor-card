@@ -52,7 +52,7 @@ test("roles: the Tapo C840's entities found on its device, Baby Buddy anywhere",
     night_light: "light.nursery_night_light",
     mute: "switch.nursery_microphone_mute",
     privacy: "switch.nursery_privacy_mode",
-    track: "switch.nursery_smart_track_baby",
+    track: "switch.nursery_auto_track",
     ptz_up: "button.nursery_move_up",
     ptz_down: "button.nursery_move_down",
     ptz_left: "button.nursery_move_left",
@@ -185,9 +185,19 @@ test("actions: light, mute, tracking and privacy toggle", async () => {
   assert.deepEqual(json(hass.services), [
     ["light", "toggle", { entity_id: "light.nursery_night_light" }],
     ["switch", "toggle", { entity_id: "switch.nursery_microphone_mute" }],
-    ["switch", "toggle", { entity_id: "switch.nursery_smart_track_baby" }],
+    ["switch", "toggle", { entity_id: "switch.nursery_auto_track" }],
     ["switch", "toggle", { entity_id: "switch.nursery_privacy_mode" }],
   ]);
+});
+
+test("Tapo C840 (ha-tapo 1.4.1, no baby tracking switch): tracking is its auto track, not a smart track kind", () => {
+  const ids = ["camera.room", "switch.room_auto_track_2", "switch.room_smart_track_people_2", "switch.room_smart_track_pet_2", "switch.room_privacy_zones_2"];
+  const hass = { states: {}, entities: {} };
+  for (const id of ids) {
+    hass.states[id] = st(id, "off");
+    hass.entities[id] = { entity_id: id, device_id: "c840" };
+  }
+  assert.equal(bm.bmRoles(hass, { device: "c840" }).track, "switch.room_auto_track_2");
 });
 
 // A click on the video's control `v` (data-v), as the delegated listener of the video gets it.
@@ -303,7 +313,7 @@ test("mini card: the banner, the camera's picture with the sound and the night o
   assert.match(h, /<div class="mvid"><img src="\/api\/camera_proxy\/camera\.nursery\?token=x"/);
   assert.match(h, /<span>Quiet · Last cry 48 min\. ago<\/span>/);
   assert.match(h, /<span>Cries: 2<\/span>/);
-  for (const k of ["light", "mute", "live"]) assert.match(h, new RegExp(`class="ma[^"]*" data-k="${k}"`), k);
+  for (const k of ["light", "mute", "track", "live"]) assert.match(h, new RegExp(`class="ma[^"]*" data-k="${k}"`), k);
   assert.match(h, /class="ma on" data-k="light"/, "night light on");
   assert.doesNotMatch(h, /class="tiles"/);
   card._zoomed = true;

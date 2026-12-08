@@ -45,11 +45,11 @@ A Lovelace card for **baby monitors**: the nursery drawn in the header (the mobi
 - **Privacy**: while the privacy switch is on, the video gives way to a panel with a *Show the camera* button
 - **Climate tiles**: temperature and humidity against their ideal range (18–22 °C, 40–60 %, configurable), with a marker on the range; sound, night light (with its brightness), heart rate and oxygen (Owlet, Miku…), motion
 - **Sound of the last hour**: 12 bars of 5 minutes — calm, noise, crying — and when the baby last cried
-- **Actions**: night light (hold for its brightness), lullaby (a media player, a switch or a script), microphone mute, baby tracking, privacy, live video
+- **Actions**: night light (hold for its brightness), lullaby (a media player, a switch or a script), microphone mute, tracking (baby tracking, else auto track), privacy, live video
 - **Tapo C840** (with [ha-tapo](https://github.com/juju35/ha-tapo) 1.4.0+): night light with brightness, crying and motion, microphone mute, privacy, tracking (its auto track: the C840 refuses changes to baby tracking), HD | SD, and its detection settings as chips — crying, face cover, sleep, leaving, safe fence
 - **Tonight** (folded): the night strip from `night_start` — asleep, awake, noise, crying — the time asleep, the cries, and Baby Buddy's last feed and diaper change
 - **Entities found by themselves** from the monitor's device (or an area); any of them can be set by hand
-- **Mini card**: the banner with the sound of the last hour as its floor strip, then the camera's picture edge to edge (refreshed every 10 s), the sound and the night written on it, and round buttons along its foot (night light, lullaby, microphone, **Live** — the full card, its video fullscreen); a red outline while the baby cries; its zoom button opens the full card in place
+- **Mini card**: the banner with the sound of the last hour as its floor strip, then the camera's picture edge to edge (refreshed every 10 s), the sound and the night written on it, and round buttons along its foot (night light, lullaby, microphone, tracking, **Live** — the full card, its video fullscreen); a red outline while the baby cries; its zoom button opens the full card in place
 - Visual editor for both cards, light and dark themes, 22 languages, no external dependency
 
 ## Supported integrations
@@ -58,7 +58,7 @@ The card sorts the entities of the monitor's device into roles by their domain, 
 
 | | Integration | What the cards show |
 |:---:|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.png" alt="Tapo" width="20" height="20"> | [Tapo Cameras (ha-tapo)](https://github.com/juju35/ha-tapo) (Marketplace) | Tapo C840 and other Tapo cameras: video, crying, motion, night light, mute, privacy, baby tracking, pan and tilt, presets, HD / SD, detection settings |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.png" alt="Tapo" width="20" height="20"> | [Tapo Cameras (ha-tapo)](https://github.com/juju35/ha-tapo) (Marketplace) | Tapo C840 and other Tapo cameras: video, crying, motion, night light, mute, privacy, tracking (auto track), pan and tilt, presets, HD / SD, detection settings |
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/philips_avent.png" alt="Philips Avent" width="20" height="20"> | [Philips Avent Baby Monitor](https://github.com/thekoma/aventproxy) (Marketplace) | SCD973 / SCD923: video, temperature, night light, lullabies, sound and motion |
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/cuboai.png" alt="CuboAI" width="20" height="20"> | [CuboAI](https://github.com/niruse/cuboai) (Marketplace) | Alerts, night light, camera status |
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" width="20" height="20"> | [Nanit](https://github.com/indiefan/home_assistant_nanit) (add-on + MQTT) | Video, temperature, humidity |
