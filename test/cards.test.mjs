@@ -23,6 +23,9 @@ const make = async (tag, config, hass = makeHass()) => {
   return card;
 };
 const C840 = { device: "c840" };
+// What the card shows: its shadow root, else (full card) its header, video controls and the rest, rewritten apart.
+const html = (card) => (card._skel ? [card._skel.top, card._skel.vctl, card._skel.rest].map((n) => n.innerHTML).join("\n") : card.shadowRoot.innerHTML);
+const cls = (card) => card._skel?.card.className;
 
 test("both cards are registered, with their editors and a picker entry", () => {
   for (const tag of ["baby-monitor-card", "baby-monitor-mini-card"]) {
@@ -50,6 +53,12 @@ test("roles: the Tapo C840's entities found on its device, Baby Buddy anywhere",
     mute: "switch.nursery_microphone_mute",
     privacy: "switch.nursery_privacy_mode",
     track: "switch.nursery_smart_track_baby",
+    ptz_up: "button.nursery_move_up",
+    ptz_down: "button.nursery_move_down",
+    ptz_left: "button.nursery_move_left",
+    ptz_right: "button.nursery_move_right",
+    preset: "select.nursery_preset",
+    quality: "select.nursery_stream_quality",
     det_cry: "select.nursery_baby_cry_detection",
     det_face: "switch.nursery_face_cover_detection",
     det_sleep: "select.nursery_baby_sleep_detection",
@@ -65,22 +74,6 @@ test("roles: barking is not the nursery's sound, a person sensor not its motion,
   assert.equal(roles.sound, undefined);
   assert.equal(roles.motion, "binary_sensor.nursery_motion");
   assert.equal(roles.privacy, "switch.nursery_privacy_mode");
-});
-
-test("live: the player survives the redraws of the card", async () => {
-  const hass = makeHass();
-  const card = await make("baby-monitor-card", C840, hass);
-  const slot = { children: [], appendChild(el) { this.children.push(el); } };
-  card.shadowRoot.querySelector = (s) => (s === ".pop .slot" ? slot : fakeNode());
-  card._act("live");
-  const first = slot.children[0];
-  assert.ok(first);
-  card.hass = { ...hass, states: { ...hass.states, "light.nursery_night_light": st("light.nursery_night_light", "off") } };
-  assert.equal(slot.children.length, 2);
-  assert.equal(slot.children[1], first, "the same element, moved");
-  card.shadowRoot.querySelector = () => null; // the popup is gone
-  card._act("close");
-  assert.equal(card._stream, null);
 });
 
 test("roles: `entities` sets or replaces a role; an area finds the device's entities too", () => {
@@ -146,25 +139,26 @@ test("full card: nursery banner, video, climate tiles, sound ribbon, actions, de
   assert.equal(hass.ws.length, 1);
   assert.equal(hass.ws[0].type, "history/history_during_period");
   assert.deepEqual(json(hass.ws[0].entity_ids), ["binary_sensor.nursery_baby_cry"]);
-  const html = card.shadowRoot.innerHTML;
-  assert.match(html, /<ha-card class="lvl-ok st-calm">/);
-  assert.match(html, /<span class="bpt">Calm<\/span>/);
-  assert.match(html, /<div class="subt">20\.4 °C · 48 %<\/div>/);
-  assert.match(html, /<img src="\/api\/camera_proxy\/camera\.nursery\?token=x"/);
-  assert.match(html, /Ideal 18–22/);
-  assert.match(html, /Ideal 40–60/);
-  assert.match(html, /<span class="tv">On · 20 %<\/span>/, "night light at 20 %");
-  assert.match(html, /fill="#fac775" opacity="\.18"/, "the night light glows in the scene");
-  assert.match(html, /Last cry 48 min\. ago/);
-  assert.equal((html.match(/class="r3"/g) || []).length, 1, "one bucket of crying");
-  for (const a of ["light", "mute", "track", "privacy", "live"]) assert.match(html, new RegExp(`data-k="${a}"`), a);
-  assert.match(html, /class="act on" data-k="track"/, "tracking on");
-  assert.match(html, /<span class="dn">Sleep<\/span><span class="dv">High<\/span>/);
-  assert.match(html, /<span class="dn">Face cover<\/span><span class="dv">On<\/span>/);
-  assert.match(html, /<span class="fs">Cries: 2<\/span>/);
-  assert.doesNotMatch(html, /class="ns"/, "Tonight folded");
+  const h = html(card);
+  assert.equal(cls(card), "lvl-ok st-calm");
+  assert.match(h, /<span class="bpt">Calm<\/span>/);
+  assert.match(h, /<div class="subt">20\.4 °C · 48 %<\/div>/);
+  assert.equal(card._skel.vid.hidden, false);
+  assert.equal(card._still.src, "/api/camera_proxy/camera.nursery?token=x", "the still while the player loads");
+  assert.match(h, /Ideal 18–22/);
+  assert.match(h, /Ideal 40–60/);
+  assert.match(h, /<span class="tv">On · 20 %<\/span>/, "night light at 20 %");
+  assert.match(h, /fill="#fac775" opacity="\.18"/, "the night light glows in the scene");
+  assert.match(h, /Last cry 48 min\. ago/);
+  assert.equal((h.match(/class="r3"/g) || []).length, 1, "one bucket of crying");
+  for (const a of ["light", "mute", "track", "privacy", "live"]) assert.match(h, new RegExp(`data-k="${a}"`), a);
+  assert.match(h, /class="act on" data-k="track"/, "tracking on");
+  assert.match(h, /<span class="dn">Sleep<\/span><span class="dv">High<\/span>/);
+  assert.match(h, /<span class="dn">Face cover<\/span><span class="dv">On<\/span>/);
+  assert.match(h, /<span class="fs">Cries: 2<\/span>/);
+  assert.doesNotMatch(h, /class="ns"/, "Tonight folded");
   card._act("tonight");
-  const open = card.shadowRoot.innerHTML;
+  const open = html(card);
   assert.match(open, /class="ns"/);
   assert.match(open, /Last feed<\/span><b>2 hr\. ago<\/b>/);
   assert.match(open, /Last diaper<\/span><b>1 hr\. ago<\/b>/);
@@ -174,13 +168,13 @@ test("crying: red pill, how long, waves in the scene", async () => {
   const hass = makeHass();
   hass.states["binary_sensor.nursery_baby_cry"] = st("binary_sensor.nursery_baby_cry", "on", { device_class: "sound" }, new Date(NOW - 3 * 60000).toISOString());
   const card = await make("baby-monitor-card", C840, hass);
-  const html = card.shadowRoot.innerHTML;
-  assert.match(html, /<ha-card class="lvl-alert st-crying">/);
-  assert.match(html, /<div class="subt">Crying for 3 min<\/div>/);
-  assert.match(html, /class="waves" stroke="#f09595"/);
+  const h = html(card);
+  assert.equal(cls(card), "lvl-alert st-crying");
+  assert.match(h, /<div class="subt">Crying for 3 min<\/div>/);
+  assert.match(h, /class="waves" stroke="#f09595"/);
 });
 
-test("actions: light, mute, tracking and privacy toggle; live opens the popup, close shuts it", async () => {
+test("actions: light, mute, tracking and privacy toggle", async () => {
   const hass = makeHass();
   const card = await make("baby-monitor-card", C840, hass);
   card._act("light");
@@ -194,43 +188,98 @@ test("actions: light, mute, tracking and privacy toggle; live opens the popup, c
     ["switch", "toggle", { entity_id: "switch.nursery_smart_track_baby" }],
     ["switch", "toggle", { entity_id: "switch.nursery_privacy_mode" }],
   ]);
-  card._act("live");
-  assert.match(card.shadowRoot.innerHTML, /class="pop" role="dialog"/);
-  card._act("close");
-  assert.doesNotMatch(card.shadowRoot.innerHTML, /class="pop"/);
+});
+
+// A click on the video's control `v` (data-v), as the delegated listener of the video gets it.
+const clickVideo = (card, v, data = {}) => card._onVideoClick({ composedPath: () => [{ dataset: { v, ...data } }], stopPropagation() {}, detail: 1 });
+
+test("video: sound, HD / SD, details; the pan / tilt pad and its presets", async () => {
+  const hass = makeHass();
+  const card = await make("baby-monitor-card", C840, hass);
+  let h = html(card);
+  assert.match(h, /data-v="sound"/);
+  assert.match(h, /data-v="quality"[^>]*>HD</);
+  assert.match(h, /data-v="details"/);
+  assert.match(h, /data-v="full"/);
+  assert.match(h, /data-v="ptz"/);
+  assert.doesNotMatch(h, /class="pad"/, "pad folded");
+  clickVideo(card, "quality");
+  clickVideo(card, "ptz");
+  h = html(card);
+  for (const d of ["up", "down", "left", "right"]) assert.match(h, new RegExp(`data-dir="${d}" data-entity="button\\.nursery_move_${d}"`), d);
+  assert.match(h, /<option value="Crib">Crib<\/option>/);
+  assert.equal(card._muted, undefined);
+  clickVideo(card, "sound");
+  assert.equal(card._muted, false, "sound on");
+  await settle();
+  assert.deepEqual(json(hass.services), [["select", "select_option", { entity_id: "select.nursery_stream_quality", option: "sd" }]]);
+});
+
+test("video: an arrow held repeats the step, a stop button makes it continuous", async (t) => {
+  const hass = makeHass();
+  const card = await make("baby-monitor-card", C840, hass);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const arrow = { dataset: { v: "move", dir: "left", entity: "button.nursery_move_left" }, classList: { contains: () => false } };
+  card._onPtzDown({ composedPath: () => [arrow], button: 0, preventDefault() {} });
+  t.mock.timers.tick(500);
+  // The sandbox's intervals run by hand: two repeats.
+  bm.window.tick();
+  bm.window.tick();
+  card._stopRepeat();
+  await Promise.resolve();
+  assert.equal(hass.services.filter(([, s, d]) => s === "press" && d.entity_id === "button.nursery_move_left").length, 3);
+  hass.services.length = 0;
+  const cont = { dataset: { v: "move", dir: "up", entity: "button.cam_ptz_up", stop: "button.cam_ptz_stop" }, classList: { contains: () => false } };
+  card._onPtzDown({ composedPath: () => [cont], button: 0, preventDefault() {} });
+  t.mock.timers.tick(2000);
+  card._stopRepeat();
+  await Promise.resolve();
+  assert.deepEqual(json(hass.services.map(([, , d]) => d.entity_id)), ["button.cam_ptz_up", "button.cam_ptz_stop"]);
+});
+
+test("video: privacy shows a panel with a button to show the camera; offline shows why", async () => {
+  const hass = makeHass();
+  hass.states["switch.nursery_privacy_mode"] = st("switch.nursery_privacy_mode", "on");
+  const card = await make("baby-monitor-card", C840, hass);
+  assert.match(html(card), /Privacy mode is on/);
+  assert.equal(card._still, null);
+  clickVideo(card, "unprivacy");
+  await settle();
+  assert.deepEqual(json(hass.services.at(-1)), ["switch", "turn_off", { entity_id: "switch.nursery_privacy_mode" }]);
 });
 
 test("a lullaby media player plays and pauses", async () => {
   const hass = makeHass();
   hass.states["media_player.nursery_speaker"] = st("media_player.nursery_speaker", "paused");
   const card = await make("baby-monitor-card", { device: "c840", entities: { lullaby: "media_player.nursery_speaker" } }, hass);
-  assert.match(card.shadowRoot.innerHTML, /data-k="lullaby"/);
+  assert.match(html(card), /data-k="lullaby"/);
   card._act("lullaby");
   await settle();
   assert.deepEqual(json(hass.services.at(-1)), ["media_player", "media_play_pause", { entity_id: "media_player.nursery_speaker" }]);
 });
 
-test("offline: grey scene, since when, no video", async () => {
+test("offline: grey scene, since when, a panel instead of the video", async () => {
   const hass = makeHass();
   hass.states["camera.nursery"] = st("camera.nursery", "unavailable", {}, new Date(NOW - 10 * 60000).toISOString());
   const card = await make("baby-monitor-card", C840, hass);
-  const html = card.shadowRoot.innerHTML;
-  assert.match(html, /<ha-card class="lvl-off st-offline">/);
-  assert.match(html, /Offline since 01:50/);
-  assert.doesNotMatch(html, /class="vid"/);
+  const h = html(card);
+  assert.equal(cls(card), "lvl-off st-offline");
+  assert.match(h, /Offline since 01:50/);
+  assert.match(h, /class="vph"/);
+  assert.equal(card._still, null);
 });
 
 test("mini card: the banner alone, the sound ribbon as its floor, a zoom to the full card", async () => {
   const card = await make("baby-monitor-mini-card", C840);
-  const html = card.shadowRoot.innerHTML;
-  assert.match(html, /<ha-card class="lvl-ok st-calm bn">/);
-  assert.match(html, /class="ground rib"/);
-  assert.equal((html.match(/background:#e24b4a/g) || []).length, 1);
-  assert.doesNotMatch(html, /class="tiles"/);
+  const h = html(card);
+  assert.match(h, /<ha-card class="lvl-ok st-calm bn">/);
+  assert.match(h, /class="ground rib"/);
+  assert.equal((h.match(/background:#e24b4a/g) || []).length, 1);
+  assert.doesNotMatch(h, /class="tiles"/);
   card._zoomed = true;
   card._sig = null;
   card._render();
-  assert.match(card.shadowRoot.innerHTML, /class="tiles"/);
+  assert.match(html(card), /class="tiles"/);
 });
 
 test("the tiles and detection chips open their entity's details", async () => {

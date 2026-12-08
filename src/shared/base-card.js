@@ -121,47 +121,6 @@ export class RcCard extends HTMLElement {
     return this._config?.layout === "tiles";
   }
 
-  _paint(level, head, tiles, extraClass = "") {
-    // The tile or control with the keyboard focus keeps it through the redraw (a toggle, a step or a two-tap
-    // confirmation from the keyboard): tiles by their data-id, controls by their data-k.
-    const active = this._byPointer ? null : this.shadowRoot.activeElement;
-    const focused = active?.dataset?.id;
-    const focusKey = active?.dataset?.k;
-    this.shadowRoot.innerHTML = `
-      <style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-      <ha-card class="lvl-${level}${extraClass}${this._tiles() ? " layout-tiles" : ""}">
-        ${head}
-        ${tiles ? `<div class="grid" style="--cols:${this._cols()}">${tiles}</div>` : ""}
-        ${this._afterGrid()}
-      </ha-card>`;
-    const root = this.shadowRoot;
-    root.querySelector(".pill.action")?.addEventListener("click", (ev) => this._allOff(ev));
-    if (this._config.navigation_path) rcBindNav(root.querySelector(".head"), this._config.navigation_path);
-    for (const el of root.querySelectorAll(".tile")) {
-      this._bindTile(el, (this._items || []).find((i) => i.id === el.dataset.id));
-      if (focused && el.dataset.id === focused) el.focus({ preventScroll: true });
-    }
-    this._bindAfter(root);
-    if (focusKey) root.querySelector(`[data-k="${focusKey}"]`)?.focus({ preventScroll: true });
-  }
-
-  // What a card adds under its tiles (the Lights card's scenes), and its event wiring.
-  _afterGrid() {
-    return "";
-  }
-
-  _bindAfter() {}
-
-  // The "turn everything off" button of the header (full card) or of the status (mini card).
-  _allOff(ev) {
-    ev.stopPropagation();
-    const ids = (this._items || []).filter((i) => i.on).map((i) => i.id);
-    if (!ids.length) return;
-    // A host card may ask first (the Overview confirms before turning plugs off); otherwise off at once.
-    if (this._confirmOff) this._confirmOff(ids);
-    else rcCall(this._hass, "homeassistant", "turn_off", { entity_id: ids });
-  }
-
   // Tap, hold for more-info, and an optional horizontal drag ({ move(x), end(x), step(delta), flush() }). From the
   // keyboard: Enter / Space tap, Shift+Enter or the context-menu key open the details, ←/→ step the drag by ∓/±10
   // (a held key at most every RC_REPEAT_MS), and releasing the arrow calls `flush`.
@@ -255,13 +214,5 @@ export class RcCard extends HTMLElement {
     if (!this._deferred || this._dragging) return;
     this._deferred = false;
     if (flush) this._render();
-  }
-
-  // Default tile: tap toggles, hold opens the details.
-  _bindTile(el, item) {
-    this._bindPress(el, {
-      onTap: () => !item?.unavailable && rcCall(this._hass, "homeassistant", "toggle", { entity_id: el.dataset.id }),
-      onHold: () => rcMoreInfo(this, el.dataset.id),
-    });
   }
 }

@@ -34,7 +34,9 @@ A Lovelace card for **baby monitors**: the nursery drawn in the header (the mobi
 
 - **Status at a glance**: *Calm*, *Noise*, *Crying*, *Face covered*, *Out of the crib*, *Fence crossed*, *Privacy* or *Offline*, in the pill of the header and the colour of the card; under the title, how long the baby has been crying, since when the monitor is offline, or the room's climate
 - **Illustrated nursery**: a window (the moon and stars by night, the sun by day), the night light glowing when it is on, the crib and the baby, the mobile turning slowly when all is calm and shaking when the baby cries, *z* floating up, amber or red sound waves; grey when the monitor is offline; the dark theme brings the night
-- **Live video**: the camera's picture, and a tap opens the live stream at the top of the card
+- **Live video** in the card, with Home Assistant's own player (WebRTC through go2rtc, HLS or MJPEG, whichever the camera offers): a *Live* badge and a pulsing *Motion* badge on the picture; **sound** button (the stream starts muted, as browsers ask), **HD / SD** with ha-tapo's *Stream quality* select, **picture in picture**, the camera's **details**; **tap the picture for fullscreen** (the screen stays awake; on iPhone the card covers the screen), tap again or press Escape to come back; the stream stops while the card is off screen or the page hidden; `live: false` shows the camera's picture refreshed every 10 s
+- **Pan and tilt** (as on ha-camera): a button shows a round pad of four arrows in the corner of the picture (always in fullscreen); hold an arrow to keep moving, or use the arrow keys; step buttons (Tapo `move_*`, EZVIZ) repeat while held, continuous ones (Reolink `ptz_*` with `ptz_stop`) move from the press to the release; the camera's **preset positions** in a list beside the pad (ha-tapo's *Preset*, Reolink's `ptz_preset`, `move_to_preset`)
+- **Privacy**: while the privacy switch is on, the video gives way to a panel with a *Show the camera* button
 - **Climate tiles**: temperature and humidity against their ideal range (18–22 °C, 40–60 %, configurable), with a marker on the range; sound, night light (with its brightness), heart rate and oxygen (Owlet, Miku…), motion
 - **Sound of the last hour**: 12 bars of 5 minutes — calm, noise, crying — and when the baby last cried
 - **Actions**: night light (hold for its brightness), lullaby (a media player, a switch or a script), microphone mute, baby tracking, privacy, live video
@@ -113,12 +115,14 @@ ideal_temperature: [19, 21]
 |---|---|---|---|
 | `device` | string | — | Both: the baby monitor's device (`device`, `area` or `entities` is needed) |
 | `area` | string | — | Both: an area whose entities are used when there is no `device` |
-| `entities` | map | — | Advanced (YAML only): role → entity, to set or replace a role: `camera`, `cry`, `sound`, `motion`, `temperature`, `humidity`, `night_light`, `lullaby`, `mute`, `privacy`, `track`, `heart_rate`, `oxygen`, `sleep`, `face_cover`, `leave`, `fence`, `det_cry`, `det_face`, `det_sleep`, `det_leave`, `det_fence`, `last_feed`, `last_diaper` |
+| `entities` | map | — | Advanced (YAML only): role → entity, to set or replace a role: `camera`, `cry`, `sound`, `motion`, `temperature`, `humidity`, `night_light`, `lullaby`, `mute`, `privacy`, `track`, `ptz_up`, `ptz_down`, `ptz_left`, `ptz_right`, `ptz_stop`, `preset`, `quality`, `heart_rate`, `oxygen`, `sleep`, `face_cover`, `leave`, `fence`, `det_cry`, `det_face`, `det_sleep`, `det_leave`, `det_fence`, `last_feed`, `last_diaper` |
 | `title` | string | `Nursery` | Both: card title |
 | `navigation_path` | string | — | Both: a dashboard to open from the header |
 | `show_title` | boolean | `true` | Both: the title |
 | `show_subtitle` | boolean | `true` | Both: the line under the title (climate, crying for, offline since) |
 | `show_video` | boolean | `true` | Both: the video |
+| `live` | boolean | `true` | Both: the live stream (`false`: the camera's picture, refreshed every 10 s) |
+| `ptz` | boolean | `true` | Both: the pan / tilt pad and the preset positions |
 | `show_tonight` | boolean | `true` | Both: the night strip in the Tonight section |
 | `illustration` | boolean | `true` | Both: the illustrated nursery (a plain header otherwise) |
 | `illustration_theme` | string | `auto` | Both: `auto` (the Home Assistant theme: dark is night), `day` or `night` |
@@ -142,10 +146,10 @@ ideal_temperature: [19, 21]
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-noise.png" alt="Noise" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-offline.png" alt="Offline" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-noise-dark.png" alt="Noise, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-offline-dark.png" alt="Offline, dark" width="400"> |
 
-| Tonight unfolded | Narrow |
-|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-tonight.png" alt="Tonight" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-narrow.png" alt="Narrow" width="300"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-tonight-dark.png" alt="Tonight, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-narrow-dark.png" alt="Narrow, dark" width="300"> |
+| Tonight unfolded | Pan and tilt | Narrow |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-tonight.png" alt="Tonight" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-ptz.png" alt="Pan and tilt" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-narrow.png" alt="Narrow" width="300"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-tonight-dark.png" alt="Tonight, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-ptz-dark.png" alt="Pan and tilt, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-narrow-dark.png" alt="Narrow, dark" width="300"> |
 
 **Calm animation**: the mobile turns slowly, the stars twinkle and *z* float up (still with `animations: false`, or when the system asks for reduced motion).
 
@@ -178,7 +182,8 @@ ideal_temperature: [19, 21]
 - **Status**: offline (the camera, else the main sensor, unavailable), then face covered, out of the crib, fence crossed, crying, privacy, noise, calm
 - **Sound of the last hour and Tonight**: the history of the crying, sound and sleep sensors since `night_start` (at least the last hour), from the recorder, fetched again every minute and at each change of them; a bar is red with crying in its 5 minutes, amber with noise
 - **Actions**: night light `light.toggle`; lullaby `media_player.media_play_pause`, `script.turn_on` or a toggle; mute, tracking and privacy `switch.toggle`; hold an action for its details
-- **Live video**: Home Assistant's own player in the popup (HLS / WebRTC when the camera offers it); it closes at a click elsewhere or when the card leaves the page
+- **Live video**: Home Assistant's own player (`ha-camera-stream`, loaded with the picture cards when needed), kept across the card's redraws so that the stream never restarts; a new player only when the camera, the mode or the HD / SD stream changes; stopped off screen, in a hidden page and when the card leaves the page
+- **Pan and tilt**: `button.press` on the arrow's button, again every 350 ms after 500 ms while held; with a stop button, one press at the start and the stop at the release; a preset is `select.select_option`
 - **Tonight** folds back at a click elsewhere
 
 ## Development

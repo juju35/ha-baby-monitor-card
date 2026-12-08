@@ -63,6 +63,7 @@ export const load = ({ now } = {}) => {
       }
     },
     console: { info() {} },
+    AbortController,
     customElements: { get: (t) => registry.get(t), define: (t, c) => registry.set(t, c) },
     document: {
       createElement: (t) => (registry.has(t) ? new (registry.get(t))() : fakeNode()),

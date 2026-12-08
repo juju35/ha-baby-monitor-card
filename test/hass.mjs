@@ -25,6 +25,12 @@ const ON_DEVICE = {
   "switch.nursery_privacy_zones": { translation_key: "privacy_zones" },
   "sensor.nursery_temperature": {},
   "sensor.nursery_humidity": {},
+  "button.nursery_move_up": { translation_key: "move_up" },
+  "button.nursery_move_down": { translation_key: "move_down" },
+  "button.nursery_move_left": { translation_key: "move_left" },
+  "button.nursery_move_right": { translation_key: "move_right" },
+  "select.nursery_preset": { translation_key: "preset" },
+  "select.nursery_stream_quality": { translation_key: "stream_quality" },
 };
 
 export const makeHass = (overrides = {}) => {
@@ -57,6 +63,12 @@ export const makeHass = (overrides = {}) => {
     "sensor.baby_last_feeding": st("sensor.baby_last_feeding", new Date(NOW - 135 * 60000).toISOString(), { device_class: "timestamp" }),
     "sensor.baby_last_diaper_change": st("sensor.baby_last_diaper_change", new Date(NOW - 65 * 60000).toISOString(), { device_class: "timestamp" }),
     "light.living_room": st("light.living_room", "off"),
+    "button.nursery_move_up": st("button.nursery_move_up", "unknown"),
+    "button.nursery_move_down": st("button.nursery_move_down", "unknown"),
+    "button.nursery_move_left": st("button.nursery_move_left", "unknown"),
+    "button.nursery_move_right": st("button.nursery_move_right", "unknown"),
+    "select.nursery_preset": st("select.nursery_preset", "unknown", { options: ["Crib", "Play mat"] }),
+    "select.nursery_stream_quality": st("select.nursery_stream_quality", "hd", { options: ["hd", "sd"] }),
   };
   // The cry sensor's history: a cry 48 min ago (2 min long), one at 23:10 (5 min long).
   const cry = [

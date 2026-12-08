@@ -25,6 +25,15 @@ const BM_RULES = {
   oxygen: { domains: ["sensor"], name: /oxygen|spo2|o2_sat|saturation/ },
   sleep: { domains: ["binary_sensor", "sensor"], name: /sleep|asleep/, not: /detection$|statistic/ },
   track: { domains: ["switch"], name: /track.*baby|baby.*track/ },
+  // The camera: pan / tilt buttons (Tapo move_*, Reolink and EZVIZ ptz_*, with a stop for continuous moves), preset
+  // positions, and the HD / SD stream select (ha-tapo).
+  ptz_up: { domains: ["button"], name: /(move|ptz)_up\b/ },
+  ptz_down: { domains: ["button"], name: /(move|ptz)_down\b/ },
+  ptz_left: { domains: ["button"], name: /(move|ptz)_left\b/ },
+  ptz_right: { domains: ["button"], name: /(move|ptz)_right\b/ },
+  ptz_stop: { domains: ["button"], name: /(move|ptz)_stop\b/ },
+  preset: { domains: ["select"], name: /(^|[._ ])preset\b|ptz_preset|move_to_preset/, not: /stream|detection/ },
+  quality: { domains: ["select"], name: /stream_quality/ },
   // The camera's detection settings (Tapo C840 with ha-tapo: selects off / low / normal / high, a switch for the face).
   det_cry: { domains: ["select"], name: /cry.*detection/ },
   det_face: { domains: ["switch", "select"], name: /face.?cover.*detection/ },
