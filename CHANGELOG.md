@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2 - 2026-12-08
+
+### Fixes
+- **HD | SD switch** under the title, before the subtitle, where ha-camera-card's header has it for a single camera; the status pill stays beside the title.
+- **Fullscreen**: *Live* and the HD | SD switch at the bottom left, as in ha-camera-card's fullscreen; the preset list moves to the top left, out of their way.
+
 ## 1.2.1 - 2026-12-08
 
 ### Fixes

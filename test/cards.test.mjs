@@ -200,9 +200,17 @@ test("video: sound, HD / SD, details; the pan / tilt pad and its presets", async
   assert.match(h, /data-v="sound"/);
   assert.match(h, /class="opt on" data-v="quality" data-quality="hd" role="radio" aria-checked="true"[^>]*>HD</);
   assert.match(h, /class="opt" data-v="quality" data-quality="sd"[^>]*>SD</);
-  // In the header, right of the title (as on ha-camera-card), not on the picture
-  assert.match(card._skel.top.innerHTML, /<\/div>\s*<span class="seg" role="radiogroup"/);
+  // In the header, under the title before the subtitle (as on ha-camera-card for a single camera), not on the picture
+  assert.match(card._skel.top.innerHTML, /<div class="srow"><span class="seg" role="radiogroup"[\s\S]*?<\/span><\/span><div class="subt">/);
   assert.doesNotMatch(card._skel.vctl.innerHTML, /class="seg"/);
+  // Fullscreen: on the picture, with Live (bottom left)
+  card._full = true;
+  card._sig = null;
+  card._render();
+  assert.match(card._skel.vctl.innerHTML, /<div class="vtl"><span class="gl live">[\s\S]*<span class="seg" role="radiogroup"/);
+  card._full = false;
+  card._sig = null;
+  card._render();
   assert.match(h, /data-v="details"/);
   assert.match(h, /data-v="full"/);
   assert.match(h, /data-v="ptz"/);
@@ -311,7 +319,7 @@ test("mini card: no HD / SD switch folded (as ha-camera's mini card), in the hea
   card._zoomed = true;
   card._sig = null;
   card._render();
-  assert.match(card._skel.top.innerHTML, /<\/div>\s*<span class="seg" role="radiogroup"[^>]*><span class="opt on"[^>]*data-quality="hd"/);
+  assert.match(card._skel.top.innerHTML, /<div class="srow"><span class="seg" role="radiogroup"[^>]*><span class="opt on"[^>]*data-quality="hd"/);
   card._setQuality(card._items, "hd");
   card._setQuality(card._items, "sd");
   await settle();
