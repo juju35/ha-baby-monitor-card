@@ -690,6 +690,37 @@ class BabyMonitorCard extends RcCard {
     return Object.keys(dirs).length ? dirs : null;
   }
 
+  // HD / SD as a two-way switch (ha-camera-card's): both options shown, the current one raised. For a camera whose
+  // quality select switches its own stream (Tapo Cameras), so every viewer gets the choice.
+  _qualitySeg(m) {
+    const s = m.s("quality");
+    if (!s || bmGone(s)) return "";
+    const opts = (s.attributes?.options ?? []).map((o) => String(o).toLowerCase());
+    if (!opts.includes("hd") || !opts.includes("sd")) return "";
+    const hd = String(s.state).toLowerCase() !== "sd";
+    const opt = (q, on) =>
+      `<span class="opt${on ? " on" : ""}" data-v="quality" data-quality="${q}" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}">${q.toUpperCase()}</span>`;
+    return `<span class="seg" role="radiogroup" title="${rcEsc(this._t("quality"))}" aria-label="${rcEsc(this._t("quality"))}">${opt("hd", hd)}${opt("sd", !hd)}</span>`;
+  }
+
+  _setQuality(m, q) {
+    const s = m.s("quality");
+    const option = (s?.attributes?.options ?? []).find((o) => String(o).toLowerCase() === q);
+    if (!option || String(s.state).toLowerCase() === q) return;
+    rcCall(this._hass, "select", "select_option", { entity_id: m.roles.quality, option });
+  }
+
+  // The arrow keys on the HD / SD switch pick the other option (and keep the focus on it).
+  _qualityKey(ev) {
+    const radio = ev.composedPath().find((n) => n.dataset?.quality);
+    if (!radio || !/^Arrow(Left|Right|Up|Down)$/.test(ev.key)) return false;
+    ev.preventDefault();
+    const q = radio.dataset.quality === "hd" ? "sd" : "hd";
+    if (this._items) this._setQuality(this._items, q);
+    radio.parentNode.querySelector(`[data-quality="${q}"]`)?.focus({ preventScroll: true });
+    return true;
+  }
+
   _videoControls(m) {
     const cam = m.s("camera");
     const mode = this._videoMode(m);
@@ -701,12 +732,9 @@ class BabyMonitorCard extends RcCard {
     }
     const motion = bmIsOn(m.s("motion"));
     const left = `<div class="vtl">${mode === "live" ? `<span class="gl live"><span class="rec"></span>${rcEsc(this._t("live"))}</span>` : ""}
-      ${motion ? `<span class="gl mot"><ha-icon icon="mdi:motion-sensor"></ha-icon>${rcEsc(this._t("v_motion"))}</span>` : ""}</div>`;
-    const quality = m.s("quality");
-    const q = String(quality?.state ?? "").toLowerCase();
+      ${this._qualitySeg(m)}${motion ? `<span class="gl mot"><ha-icon icon="mdi:motion-sensor"></ha-icon>${rcEsc(this._t("v_motion"))}</span>` : ""}</div>`;
     const right = [
       mode === "live" ? btn("sound", this._muted !== false ? "mdi:volume-off" : "mdi:volume-high", this._t(this._muted !== false ? "sound_on" : "sound_off")) : "",
-      quality && (q === "hd" || q === "sd") ? `<button class="gl vb q" data-v="quality" title="${rcEsc(this._t("quality"))}">${q.toUpperCase()}</button>` : "",
       mode === "live" && document.pictureInPictureEnabled ? btn("pip", "mdi:picture-in-picture-bottom-right", this._t("pip")) : "",
       btn("details", "mdi:information-outline", this._t("details")),
       btn("full", this._full ? "mdi:fullscreen-exit" : "mdi:fullscreen", this._t(this._full ? "close" : "fullscreen")),
@@ -747,10 +775,8 @@ class BabyMonitorCard extends RcCard {
     }
     if (v === "preset") return;
     if (v === "sound") this._muted = this._muted === false;
-    else if (v === "quality") {
-      const q = String(m.s("quality")?.state ?? "").toLowerCase();
-      rcCall(this._hass, "select", "select_option", { entity_id: m.roles.quality, option: q === "hd" ? "sd" : "hd" });
-    } else if (v === "pip") this._pip();
+    else if (v === "quality") this._setQuality(m, b.dataset.quality);
+    else if (v === "pip") this._pip();
     else if (v === "details") rcMoreInfo(this, m.roles.camera);
     else if (v === "full") return this._toggleFull();
     else if (v === "ptz") this._ptzOpen = !this._ptzOpen;
@@ -805,6 +831,7 @@ class BabyMonitorCard extends RcCard {
 
   // Arrow keys move the camera while the pad is shown (always in fullscreen); not in the preset list.
   _onVideoKey(ev) {
+    if (this._qualityKey(ev)) return;
     const dir = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[ev.key];
     if (!dir || ev.composedPath().some((n) => n.localName === "select")) return;
     const b = this._skel?.vctl.querySelector(`.pa.p-${dir}`);
@@ -926,7 +953,12 @@ class BabyMonitorCard extends RcCard {
     .gl.mot ha-icon { animation: rc-pulse 1.6s ease-in-out infinite; }
     .rec { width: 6px; height: 6px; border-radius: 50%; background: #e24b4a; }
     .vb { width: 30px; height: 30px; justify-content: center; cursor: pointer; }
-    .vb.q { width: auto; padding: 0 9px; font-weight: 500; }
+    .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: 12px; background: rgba(15,15,22,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+           backdrop-filter: blur(4px); pointer-events: auto; }
+    .opt { font-size: 11px; font-weight: 600; letter-spacing: .02em; line-height: 18px; padding: 0 8px; border-radius: 10px; cursor: pointer;
+           color: rgba(255,255,255,.8); user-select: none; -webkit-user-select: none; }
+    .opt.on { background: #fff; color: #1b1b22; box-shadow: 0 1px 2px rgba(0,0,0,.18); cursor: default; }
+    .opt:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
     .gl ha-icon { --mdc-icon-size: 16px; }
     .vb[aria-pressed="true"] { color: #fac775; }
     .gl:focus-visible, .pa:focus-visible, .presetsel:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
@@ -1103,6 +1135,8 @@ const BM_MINI_STYLES = `
     .mvid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
     .mls { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
     .mvid .mls { position: absolute; left: 10px; top: 10px; right: 10px; pointer-events: none; }
+    .mvid.hasq .mls { right: 84px; }
+    .mvid .mq { position: absolute; right: 10px; top: 10px; }
     .gl.ml { padding: 3px 9px; max-width: 100%; background: rgba(15,15,22,.55); }
     .gl.ml span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .gl.ml ha-icon { --mdc-icon-size: 14px; flex: none; }
@@ -1156,6 +1190,12 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     this._still = root.querySelector(".mvid img");
     this._bindAfter(root);
     root.querySelector(".mvid img")?.addEventListener("click", () => this._act("live"));
+    const seg = root.querySelector(".mq .seg");
+    seg?.addEventListener("click", (ev) => {
+      const q = ev.target.closest?.("[data-quality]")?.dataset.quality;
+      if (q) this._setQuality(m, q);
+    });
+    seg?.addEventListener("keydown", (ev) => this._qualityKey(ev));
     this._fitPill();
   }
 
@@ -1203,7 +1243,8 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
       mode === "none" || !pic
         ? `<div class="vph"><ha-icon icon="${m.status === "privacy" ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(m.status === "privacy" ? "privacy_on" : "st_offline"))}</span></div>`
         : `<img src="${rcEsc(pic)}" alt="">`;
-    return `<div class="mvid">${picture}<div class="mls">${lines}</div>${acts ? `<div class="mas">${acts}</div>` : ""}</div>`;
+    const seg = mode === "none" ? "" : this._qualitySeg(m);
+    return `<div class="mvid${seg ? " hasq" : ""}">${picture}<div class="mls">${lines}</div>${seg ? `<div class="mq">${seg}</div>` : ""}${acts ? `<div class="mas">${acts}</div>` : ""}</div>`;
   }
 
   _act(k) {
