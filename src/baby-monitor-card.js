@@ -1,0 +1,1124 @@
+/**
+ * baby-monitor-card / baby-monitor-mini-card: a baby monitor of any integration on one card. The nursery drawn in the
+ * header (the mobile, the crib, the night light, the sound waves), the live video, the room's climate against its ideal
+ * range, the sound of the last hour as a ribbon, the actions (night light, lullaby, mute) and the night so far.
+ * https://github.com/juju35/ha-baby-monitor-card
+ */
+
+// How often the history behind the sound ribbon and the night is fetched again (ms), besides each change of the
+// crying, sound and sleep sensors.
+const BM_REFRESH = 60 * 1000;
+// One loop of the calm scene's animations (s): the mobile turns once, the stars twinkle.
+const BM_LOOP = 6;
+// Status → level (colour of the pill and of the badge).
+const BM_LEVEL = { offline: "off", face: "alert", leave: "alert", fence: "alert", crying: "alert", privacy: "off", noise: "warn", calm: "ok" };
+const BM_PILL_ICON = {
+  offline: "mdi:wifi-off",
+  face: "mdi:alert",
+  leave: "mdi:exit-run",
+  fence: "mdi:fence",
+  crying: "mdi:volume-high",
+  privacy: "mdi:eye-off",
+  noise: "mdi:volume-medium",
+  calm: "mdi:weather-night",
+};
+const BM_DET_ICON = { det_cry: "mdi:baby-face-outline", det_face: "mdi:emoticon-sick-outline", det_sleep: "mdi:sleep", det_leave: "mdi:exit-run", det_fence: "mdi:fence" };
+const BM_RIBBON = { 1: "#5dcaa5", 2: "#ef9f27", 3: "#e24b4a" };
+// Pan / tilt: an arrow held repeats a step every BM_PTZ_REPEAT_MS after BM_PTZ_HOLD_MS (the moves of ha-camera).
+const BM_PTZ_DIRS = ["up", "left", "right", "down"];
+const BM_PTZ_ICON = { up: "mdi:chevron-up", left: "mdi:chevron-left", right: "mdi:chevron-right", down: "mdi:chevron-down" };
+const BM_PTZ_HOLD_MS = 500;
+const BM_PTZ_REPEAT_MS = 350;
+// The camera's still, when the video is not live: fetched again this often (ms).
+const BM_STILL_MS = 10 * 1000;
+
+// The <video> (or <img>) of Home Assistant's player, through its shadow roots (picture in picture).
+const bmFindMedia = (root, selector) => {
+  const stack = [root];
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node) continue;
+    const found = node.querySelector?.(selector);
+    if (found) return found;
+    if (node.shadowRoot) stack.push(node.shadowRoot);
+    for (const el of node.querySelectorAll?.("*") ?? []) if (el.shadowRoot) stack.push(el.shadowRoot);
+  }
+  return null;
+};
+
+// Home Assistant's live player (WebRTC through go2rtc, HLS or MJPEG, whichever the camera offers) ships with the
+// picture cards, loaded on demand: building one loads it.
+let bmStreamLoad = null;
+const bmLoadStream = (entity) => {
+  if (customElements.get("ha-camera-stream")) return Promise.resolve();
+  bmStreamLoad ??= (async () => {
+    const helpers = await window.loadCardHelpers?.();
+    if (!helpers) throw new Error("loadCardHelpers unavailable");
+    helpers.createCardElement({ type: "picture-entity", entity, camera_view: "live" });
+    await customElements.whenDefined("ha-camera-stream");
+  })().catch((err) => {
+    bmStreamLoad = null;
+    throw err;
+  });
+  return bmStreamLoad;
+};
+
+// ── Scene ────────────────────────────────────────────────────────────────────
+// The nursery, 200 × 80, drawn to the banner's right edge: a window (the moon and stars by night, the sun and a cloud by
+// day), the night light on its stand (glowing when on), the crib and the baby under its blanket, the mobile above it
+// (turning slowly when calm, shaking when crying), "z" floating up by night when calm, sound waves (amber noise, red
+// crying). Offline: everything grey and still.
+const bmScene = ({ night, status, light, animate }) => {
+  const off = status === "offline";
+  const win = off ? "#3a3a38" : night ? "#1a1748" : "#b5d4f4";
+  const frame = off ? "#5f5e5a" : night ? "#afa9ec" : "#ffffff";
+  const rail = off ? "#5f5e5a" : night ? "#cecbf6" : "#85b7eb";
+  const anim = animate && !off;
+  const tw = (begin) => (anim ? `<animate attributeName="opacity" values="1;.2;1" dur="3s" begin="${begin}s" repeatCount="indefinite"/>` : "");
+  const sky = off
+    ? ""
+    : night
+      ? `<circle cx="32" cy="18" r="5" fill="#f5e7b0"/><circle cx="34.5" cy="16" r="4.5" fill="${win}"/>
+         <circle cx="16" cy="16" r=".9" fill="#fff">${tw(0)}</circle><circle cx="20" cy="38" r=".8" fill="#fff">${tw(1)}</circle><circle cx="38" cy="38" r=".8" fill="#fff">${tw(2)}</circle>`
+      : `<circle cx="32" cy="18" r="5" fill="#fac775"/><ellipse cx="18" cy="38" rx="6" ry="3" fill="#fff"/>`;
+  const shake = status === "crying" ? "1.5s" : `${BM_LOOP}s`;
+  const swing = anim ? `<animateTransform attributeName="transform" type="rotate" values="-6 156 10;6 156 10;-6 156 10" dur="${shake}" repeatCount="indefinite"/>` : "";
+  const toy = (x, y, c) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${off ? "#5f5e5a" : c}"/>`;
+  const lit = light && !off;
+  const glow = lit
+    ? `<circle cx="78" cy="58" r="18" fill="#fac775" opacity=".18">${anim ? '<animate attributeName="r" values="15;20;15" dur="3s" repeatCount="indefinite"/>' : ""}</circle>`
+    : "";
+  const zs =
+    status === "calm" && night
+      ? `<text x="124" y="50" font-size="8" fill="#cecbf6" font-family="Roboto,sans-serif">z${anim ? '<animate attributeName="opacity" values="0;1;0" dur="3s" repeatCount="indefinite"/>' : ""}</text>
+         <text x="118" y="42" font-size="10" fill="#cecbf6" font-family="Roboto,sans-serif">z${anim ? '<animate attributeName="opacity" values="0;1;0" dur="3s" begin="1s" repeatCount="indefinite"/>' : ""}</text>`
+      : "";
+  const loud = status === "crying" || status === "noise";
+  const wave = (d, begin) =>
+    `<path d="${d}">${anim ? `<animate attributeName="opacity" values="1;.2;1" dur="${status === "crying" ? ".75" : "1.5"}s" begin="${begin}s" repeatCount="indefinite"/>` : ""}</path>`;
+  const waves = loud
+    ? `<g class="waves" stroke="${status === "crying" ? "#f09595" : "#ef9f27"}" stroke-width="1.6" fill="none" stroke-linecap="round">
+        ${wave("M125 56 q-4 5 0 10", 0)}${wave("M119 52 q-7 9 0 18", 0.4)}${status === "crying" ? wave("M113 48 q-10 13 0 26", 0.8) : ""}</g>`
+    : "";
+  const bars = Array.from({ length: 9 }, (_, i) => `<line x1="${122 + i * 9}" y1="52" x2="${122 + i * 9}" y2="76" stroke="${rail}" stroke-width="1.4"/>`).join("");
+  return `<rect x="10" y="8" width="40" height="38" rx="4" fill="${win}" stroke="${frame}" stroke-width="2"/>
+    <line x1="30" y1="8" x2="30" y2="46" stroke="${frame}" stroke-width="1.5"/><line x1="10" y1="27" x2="50" y2="27" stroke="${frame}" stroke-width="1.5"/>${sky}
+    ${glow}<rect x="73" y="62" width="10" height="16" rx="2" fill="${off ? "#444441" : night ? "#534ab7" : "#b4b2a9"}"/>
+    <circle cx="78" cy="58" r="6" fill="${lit ? "#fac775" : off ? "#5f5e5a" : "#888780"}"/>
+    <line x1="156" y1="0" x2="156" y2="10" stroke="${rail}" stroke-width="1"/>
+    <g class="mobile"><line x1="140" y1="10" x2="172" y2="10" stroke="${rail}" stroke-width="1.5"/>
+      <line x1="142" y1="10" x2="142" y2="20" stroke="${rail}" stroke-width=".8"/><line x1="156" y1="10" x2="156" y2="24" stroke="${rail}" stroke-width=".8"/>
+      <line x1="170" y1="10" x2="170" y2="18" stroke="${rail}" stroke-width=".8"/>${toy(142, 23, "#ed93b1")}${toy(156, 27, "#fac775")}${toy(170, 21, "#9fe1cb")}${swing}</g>
+    <ellipse cx="158" cy="66" rx="24" ry="6" fill="${off ? "#444441" : night ? "#ed93b1" : "#f4c0d1"}"/><circle cx="133" cy="63" r="5.5" fill="${off ? "#5f5e5a" : "#f5c4b3"}"/>
+    ${zs}${waves}
+    <line x1="118" y1="52" x2="198" y2="52" stroke="${rail}" stroke-width="2"/><line x1="118" y1="76" x2="198" y2="76" stroke="${rail}" stroke-width="2"/>${bars}
+    <line x1="118" y1="46" x2="118" y2="80" stroke="${rail}" stroke-width="2.5"/><line x1="198" y1="46" x2="198" y2="80" stroke="${rail}" stroke-width="2.5"/>`;
+};
+
+// The status pill's place, decided by measurement after each render and each new width (the rule of the other cards):
+// on the title row when the whole title and the pill's whole label fit there; else on its own line under the
+// subtitle; else its dot alone, on the title row (its label kept in title and aria-label).
+const bmPlacePill = (head, row, ground) => {
+  if (!head) return;
+  head.removeAttribute("data-wrap");
+  head.removeAttribute("data-dot");
+  const pill = row.querySelector(":scope > .bpill, :scope > .pill");
+  const text = pill?.querySelector(".bpt, .pt");
+  if (!text?.getBoundingClientRect || text.getBoundingClientRect().width <= 1) return;
+  const name = row.querySelector(".title");
+  const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+  const title = name ? (name.scrollWidth > name.clientWidth ? name.scrollWidth : name.getBoundingClientRect().width) + gap : 0;
+  if (title + pill.getBoundingClientRect().width <= row.getBoundingClientRect().width + 0.5) return;
+  head.setAttribute("data-wrap", "");
+  const box = row.parentElement.getBoundingClientRect();
+  const frame = head.getBoundingClientRect();
+  const out = ground && (box.bottom > ground.getBoundingClientRect().top + 0.5 || box.top < frame.top - 0.5);
+  if (text.scrollWidth > text.clientWidth + 0.5 || out) {
+    head.removeAttribute("data-wrap");
+    head.setAttribute("data-dot", "");
+  }
+};
+
+// ── Card ─────────────────────────────────────────────────────────────────────
+class BabyMonitorCard extends RcCard {
+  static tag = "baby-monitor-card";
+  static i18n = BM_I18N;
+  static defaults = {
+    illustration: true,
+    illustration_theme: "auto",
+    show_subtitle: true,
+    animations: true,
+    show_video: true,
+    live: true,
+    ptz: true,
+    show_tonight: true,
+    night_start: "19:00",
+    noise_threshold: 50,
+  };
+
+  // The first device with a camera and a crying sensor, else the first device with a crying sensor.
+  static getStubConfig(hass) {
+    const reg = hass?.entities ?? {};
+    const byDevice = {};
+    for (const [id, e] of Object.entries(reg)) if (e.device_id) (byDevice[e.device_id] ||= []).push(id);
+    const has = (ids, re) => ids.some((id) => re.test(`${id} ${reg[id]?.translation_key ?? ""}`));
+    const devices = Object.entries(byDevice);
+    const pick =
+      devices.find(([, ids]) => ids.some((id) => id.startsWith("camera.")) && has(ids, /^binary_sensor\..*cry/)) ??
+      devices.find(([, ids]) => has(ids, /^binary_sensor\..*cry/));
+    return pick ? { device: pick[0] } : {};
+  }
+
+  setConfig(config) {
+    if (!config.device && !config.area && !Object.values(config.entities ?? {}).some(Boolean)) {
+      throw new Error(rcT(BM_I18N, rcLang(BM_I18N, this._hass, config), "err_config"));
+    }
+    super.setConfig(config);
+  }
+
+  getCardSize() {
+    return 6;
+  }
+
+  connectedCallback() {
+    super.connectedCallback?.();
+    this._timer ??= setInterval(() => this._fetch(true), BM_REFRESH);
+    this._stillTimer ??= setInterval(() => this._refreshStill(), BM_STILL_MS);
+    this._outside ??= watchOutside(this, (ev) => {
+      if (!rcOutside(this, ev)) return;
+      // A click elsewhere: the Tonight section and the pan / tilt pad fold back.
+      if (this._open || this._ptzOpen) {
+        this._open = false;
+        this._ptzOpen = false;
+        this._sig = null;
+        this._render();
+      }
+    });
+    this._outside.on();
+    // The stream plays only while the card is on screen and the page shown (phone locked, other tab: stopped).
+    this._onVisibility ??= () => this._setVisible();
+    document.addEventListener("visibilitychange", this._onVisibility);
+    this._onFsChange ??= () => {
+      if (this._full && !this._pseudo && !document.fullscreenElement) this._toggleFull(false);
+    };
+    document.addEventListener("fullscreenchange", this._onFsChange);
+    this._onEscape ??= (ev) => {
+      if (ev.key === "Escape" && this._pseudo) this._toggleFull(false);
+    };
+    window.addEventListener("keydown", this._onEscape);
+    if (typeof IntersectionObserver === "function") {
+      this._io ??= new IntersectionObserver((entries) => {
+        this._onScreen = entries.at(-1).isIntersecting;
+        this._setVisible();
+      });
+      this._io.observe(this);
+    }
+    this._fetch(true);
+    if (typeof ResizeObserver !== "function") return;
+    this._resize ??= new ResizeObserver((entries) => {
+      const w = Math.round(entries.at(-1).contentRect.width);
+      if (w === this._fitWidth) return;
+      this._fitWidth = w;
+      cancelAnimationFrame(this._fitFrame);
+      this._fitFrame = requestAnimationFrame(() => this._fitPill());
+    });
+    this._resize.observe(this);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback?.();
+    clearInterval(this._timer);
+    this._timer = undefined;
+    clearInterval(this._stillTimer);
+    this._stillTimer = undefined;
+    this._outside?.off();
+    this._io?.disconnect();
+    document.removeEventListener("visibilitychange", this._onVisibility);
+    document.removeEventListener("fullscreenchange", this._onFsChange);
+    window.removeEventListener("keydown", this._onEscape);
+    this._stopRepeat();
+    this._wake(false);
+    // Left (another view, a conditional card hidden): the stream stops, the fullscreen ends.
+    this._full = false;
+    this._pseudo = false;
+    this._dropStream();
+    this._resize?.disconnect();
+    this._fitWidth = undefined;
+    if (this._fitFrame) cancelAnimationFrame(this._fitFrame);
+    // The section and the pad fold back, without acting.
+    this._open = false;
+    this._ptzOpen = false;
+    this._sig = null;
+  }
+
+  // The history of the crying, sound and sleep sensors since the night began (at least the last hour), fetched again
+  // every minute and when one of them changes.
+  async _fetch(force = false) {
+    const hass = this._hass;
+    if (!hass?.callWS || !this._config || !this.isConnected) return;
+    const roles = this._roles ?? bmRoles(hass, this._config);
+    const ids = ["cry", "sound", "sleep"].map((r) => roles[r]).filter(Boolean);
+    if (!ids.length) return;
+    const key = ids.map((id) => `${id}:${hass.states[id]?.last_changed ?? ""}`).join("|");
+    if (!force && key === this._histKey) return;
+    this._histKey = key;
+    const now = Date.now();
+    const start = Math.min(bmNightStart(now, this._config.night_start), now - 3600000);
+    try {
+      const hist = await hass.callWS({
+        type: "history/history_during_period",
+        start_time: new Date(start).toISOString(),
+        end_time: new Date(now).toISOString(),
+        entity_ids: ids,
+        minimal_response: true,
+        no_attributes: true,
+        significant_changes_only: false,
+      });
+      this._hist = { data: hist ?? {}, at: now };
+      this._sig = null;
+      this._render();
+    } catch {
+      // No history (recorder excluded): the ribbon and the night are left out.
+    }
+  }
+
+  _collect() {
+    const hass = this._hass;
+    const c = this._config;
+    const roles = bmRoles(hass, c);
+    this._roles = roles;
+    const s = (role) => (roles[role] ? hass.states[roles[role]] : undefined);
+    const status = bmStatus(hass, roles, c);
+    const now = this._hist?.at ?? Date.now();
+    const ribbon = this._hist ? bmRibbon(this._hist.data, roles, now, c) : null;
+    const night =
+      this._hist && c.show_tonight !== false && (roles.cry || roles.sleep)
+        ? bmNight(this._hist.data, roles, bmNightStart(now, c.night_start), now, c)
+        : null;
+    // The history is fetched again as soon as a sensor behind it changes.
+    Promise.resolve().then(() => this._fetch());
+    return { roles, s, status, ribbon, night };
+  }
+
+  _night() {
+    const theme = this._config.illustration_theme;
+    if (theme === "night" || theme === "day") return theme === "night";
+    return this._dark();
+  }
+
+  _dark() {
+    return !!this._hass.themes?.darkMode;
+  }
+
+  _animate() {
+    if (this._config.animations === false) return false;
+    try {
+      return !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    } catch {
+      return true;
+    }
+  }
+
+  _num(value, digits = 1) {
+    return new Intl.NumberFormat(this._lang(), { maximumFractionDigits: digits }).format(value);
+  }
+
+  // "20.4 °C · 48 %": the room's climate, the line under the title.
+  _climate(m) {
+    const parts = [];
+    for (const role of ["temperature", "humidity"]) {
+      const st = m.s(role);
+      const n = bmNum(st);
+      if (n != null) parts.push(`${this._num(n)} ${st.attributes?.unit_of_measurement ?? ""}`.trim());
+    }
+    return parts.join(" · ");
+  }
+
+  // "3 min ago", "2 h ago", in the card's language.
+  _ago(ms) {
+    const min = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    const rtf = new Intl.RelativeTimeFormat(this._lang(), { numeric: "auto", style: "short" });
+    return min < 60 ? rtf.format(-min, "minute") : min < 2880 ? rtf.format(-Math.round(min / 60), "hour") : rtf.format(-Math.round(min / 1440), "day");
+  }
+
+  // "4 h 50 min", in the card's language.
+  _duration(ms) {
+    const total = Math.round(ms / 60000);
+    const [h, m] = [Math.floor(total / 60), total % 60];
+    const f = (n, unit) => new Intl.NumberFormat(this._lang(), { style: "unit", unit, unitDisplay: "short" }).format(n);
+    return h ? `${f(h, "hour")} ${f(m, "minute")}` : f(m, "minute");
+  }
+
+  _clock(ms) {
+    return new Date(ms).toLocaleTimeString(this._lang(), { hour: "2-digit", minute: "2-digit" });
+  }
+
+  _statusText(m) {
+    return this._t(`st_${m.status}`);
+  }
+
+  // Under the title: crying for how long, offline since when, else the climate.
+  _subText(m) {
+    const cry = m.s("cry");
+    if (m.status === "crying" && cry?.last_changed) return this._t("crying_for", { d: this._duration(Date.now() - Date.parse(cry.last_changed)) });
+    if (m.status === "offline") {
+      const main = m.s("camera") ?? m.s("cry");
+      return main?.last_changed ? this._t("offline_since", { t: this._clock(Date.parse(main.last_changed)) }) : "";
+    }
+    return this._climate(m);
+  }
+
+  // The illustrated header: badge, title, `sub` and pill on the left, the nursery at the right, the floor (or the sound
+  // ribbon of the mini card) along the bottom.
+  _banner(m, sub, ground) {
+    const c = this._config;
+    const nav = c.navigation_path;
+    const night = this._night();
+    const pill = this._statusText(m);
+    const chip = `<span class="bpill" title="${rcEsc(pill)}" aria-label="${rcEsc(pill)}"><ha-icon icon="${BM_PILL_ICON[m.status]}"></ha-icon><span class="bpt">${rcEsc(pill)}</span></span>`;
+    const scene = bmScene({ night, status: m.status, light: bmIsOn(m.s("night_light")), animate: this._animate() });
+    return `
+      <div class="banner${night ? " night" : ""}">
+        <div class="head${nav ? " nav" : ""}"${nav ? ' role="link" tabindex="0"' : ""}>
+          <div class="badge"><ha-icon icon="mdi:baby-carriage"></ha-icon></div>
+          <div class="tt"><div class="trow"><div class="title">${rcEsc(c.title || this._t("title"))}</div>${chip}</div>${sub}</div>
+        </div>
+        <svg class="room" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${scene}</svg>
+        ${ground}
+      </div>`;
+  }
+
+  _ground(ribbon) {
+    if (!ribbon) return `<div class="ground"></div>`;
+    return `<div class="ground rib" aria-hidden="true">${ribbon.map((v) => `<span style="background:${BM_RIBBON[v]}"></span>`).join("")}</div>`;
+  }
+
+  _fitPill() {
+    for (const row of this.shadowRoot?.querySelectorAll?.(".trow") || []) {
+      const banner = row.closest(".banner");
+      bmPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
+    }
+  }
+
+  // A climate tile: the reading, its ideal range under it as a bar with a marker.
+  _climateTile(m, role, icon, tint, fallback) {
+    const st = m.s(role);
+    const n = bmNum(st);
+    if (n == null) return "";
+    const unit = st.attributes?.unit_of_measurement ?? "";
+    const [lo, hi] = bmRange(this._config[`ideal_${role}`], fallback, unit);
+    const span = hi - lo;
+    const [min, max] = [lo - span, hi + span];
+    const pos = Math.max(0, Math.min(100, ((n - min) / (max - min)) * 100));
+    const state = n < lo ? (role === "temperature" ? "too_cold" : "too_dry") : n > hi ? (role === "temperature" ? "too_warm" : "too_humid") : "ideal";
+    const lvl = state === "ideal" ? "ok" : "warn";
+    return `<button class="btile t-${tint} v-${lvl}" data-id="${rcEsc(bmRoleOf(m, role))}">
+      <span class="ti"><ha-icon icon="${icon}"></ha-icon></span>
+      <span class="tx"><span class="tn">${rcEsc(`${this._num(n)} ${unit}`.trim())}</span>
+        <span class="tv">${rcEsc(state === "ideal" ? this._t("v_ideal", { min: this._num(lo), max: this._num(hi) }) : this._t(`v_${state}`))}</span></span>
+      <span class="dot"></span>
+      <span class="rg"><span style="left:33.3%;right:33.3%"></span><em style="left:${pos.toFixed(1)}%"></em></span>
+    </button>`;
+  }
+
+  _tile(m, role, icon, tint, value, lvl) {
+    return `<button class="btile t-${tint} v-${lvl}" data-id="${rcEsc(bmRoleOf(m, role))}">
+      <span class="ti"><ha-icon icon="${icon}"></ha-icon></span>
+      <span class="tx"><span class="tn">${rcEsc(this._t(`t_${role}`))}</span><span class="tv">${rcEsc(value)}</span></span>
+      <span class="dot"></span>
+    </button>`;
+  }
+
+  _tileGrid(m) {
+    const c = this._config;
+    const out = [this._climateTile(m, "temperature", "mdi:thermometer", "amber", [18, 22]), this._climateTile(m, "humidity", "mdi:water-percent", "blue", [40, 60])];
+    const sound = m.s("sound");
+    if (m.roles.cry || sound) {
+      const cry = bmIsOn(m.s("cry"));
+      const loud = bmLoud(sound, c);
+      const n = sound && bmNum(sound);
+      const level = n != null && sound.attributes?.unit_of_measurement ? ` · ${this._num(n, 0)} ${sound.attributes.unit_of_measurement}` : "";
+      out.push(this._tile(m, m.roles.cry ? "cry" : "sound", "mdi:volume-high", cry ? "red" : loud ? "amber" : "teal", `${this._t(cry ? "v_crying" : loud ? "v_noise" : "v_quiet")}${level}`, cry ? "alert" : loud ? "warn" : "ok"));
+    }
+    const light = m.s("night_light");
+    if (light) {
+      const on = bmIsOn(light);
+      const pct = on && light.attributes?.brightness != null ? ` · ${Math.round((light.attributes.brightness / 255) * 100)} %` : "";
+      out.push(this._tile(m, "night_light", "mdi:lightbulb-night", "amber", `${this._t(on ? "v_on" : "v_off")}${pct}`, on ? "warn" : "idle"));
+    }
+    for (const [role, icon, tint, unit] of [["heart_rate", "mdi:heart-pulse", "pink", "bpm"], ["oxygen", "mdi:lungs", "blue", "%"]]) {
+      const n = bmNum(m.s(role));
+      if (n != null) out.push(this._tile(m, role, icon, tint, `${this._num(n, 0)} ${m.s(role).attributes?.unit_of_measurement ?? unit}`, "ok"));
+    }
+    if (m.roles.motion) out.push(this._tile(m, "motion", "mdi:motion-sensor", "purple", this._t(bmIsOn(m.s("motion")) ? "v_motion" : "v_still"), bmIsOn(m.s("motion")) ? "warn" : "idle"));
+    const tiles = out.filter(Boolean);
+    return tiles.length ? `<div class="tiles">${tiles.join("")}</div>` : "";
+  }
+
+
+  // The last hour as 12 bars of 5 min: calm low and teal, noise amber, crying high and red.
+  _ribbon(m) {
+    if (!m.ribbon) return "";
+    const h = { 1: 30, 2: 60, 3: 100 };
+    const last = this._lastCry(m);
+    return `<div class="sec"><span>${rcEsc(this._t("sound_60"))}</span><span>${rcEsc(last)}</span></div>
+      <div class="rb" role="img" aria-label="${rcEsc(this._t("sound_60"))}">${m.ribbon.map((v) => `<span class="r${v}" style="height:${h[v]}%"></span>`).join("")}</div>
+      <div class="rbx"><span>${rcEsc(this._t("minus_60"))}</span><span>${rcEsc(this._t("now"))}</span></div>`;
+  }
+
+  _lastCry(m) {
+    const list = this._hist?.data?.[m.roles.cry];
+    if (!list) return "";
+    const starts = list.filter((e) => bmIsOn(e.s)).map((e) => (e.lu ?? e.lc) * 1000);
+    const last = starts.at(-1);
+    return last && Date.now() - last <= 3600000 ? this._t("last_cry", { t: this._ago(last) }) : this._t("no_cry");
+  }
+
+  _actions(m) {
+    const acts = [];
+    const light = m.s("night_light");
+    if (light) acts.push(["light", "mdi:lightbulb-night", bmIsOn(light)]);
+    const lull = m.s("lullaby");
+    if (lull) acts.push(["lullaby", "mdi:music", bmIsOn(lull)]);
+    const mute = m.s("mute");
+    if (mute) acts.push(["mute", bmIsOn(mute) ? "mdi:microphone-off" : "mdi:microphone", bmIsOn(mute)]);
+    const track = m.s("track");
+    if (track) acts.push(["track", "mdi:target-account", bmIsOn(track)]);
+    const privacy = m.s("privacy");
+    if (privacy) acts.push(["privacy", bmIsOn(privacy) ? "mdi:eye-off" : "mdi:eye", bmIsOn(privacy)]);
+    if (m.s("camera") && !bmGone(m.s("camera"))) acts.push(["live", "mdi:cctv", false]);
+    if (!acts.length) return "";
+    return `<div class="acts">${acts
+      .map(([k, icon, on]) => `<button class="act${on ? " on" : ""}" data-k="${k}" aria-pressed="${on}"><ha-icon icon="${icon}"></ha-icon><span>${rcEsc(this._t(`a_${k}`))}</span></button>`)
+      .join("")}</div>`;
+  }
+
+  // The camera's detection settings as chips (the Tapo C840's crying, face cover, sleep, leaving and safe fence
+  // detections): their level or on / off; a tap opens the setting.
+  _detections(m) {
+    const chips = BM_DETECTIONS.filter((r) => m.s(r) && !bmGone(m.s(r))).map((r) => {
+      const st = m.s(r);
+      const v = String(st.state).toLowerCase();
+      const on = v !== "off";
+      const label = ["on", "off", "low", "normal", "high"].includes(v) ? this._t(`v_${v}`) : st.state;
+      return `<button class="det${on ? " on" : ""}" data-id="${rcEsc(st.entity_id)}"><ha-icon icon="${BM_DET_ICON[r]}"></ha-icon><span class="dn">${rcEsc(this._t(r))}</span><span class="dv">${rcEsc(label)}</span></button>`;
+    });
+    return chips.length ? `<div class="sec"><span>${rcEsc(this._t("detections"))}</span></div><div class="dets">${chips.join("")}</div>` : "";
+  }
+
+  // Tonight, folded by default: the night strip (asleep, awake, noise, crying), the time asleep, the cries, then
+  // Baby Buddy's last feed and diaper change.
+  _tonight(m) {
+    const feed = m.s("last_feed");
+    const diaper = m.s("last_diaper");
+    if (!m.night && !feed && !diaper) return "";
+    const n = m.night;
+    const summary = n ? [n.asleep != null ? this._t("asleep_for", { d: this._duration(n.asleep) }) : "", this._t("cries", { n: n.cries })].filter(Boolean).join(" · ") : "";
+    const head = `<button class="fh" data-k="tonight" aria-expanded="${!!this._open}"><ha-icon icon="${this._open ? "mdi:chevron-down" : "mdi:chevron-right"}"></ha-icon><span class="fn">${rcEsc(this._t("tonight"))}</span><span class="fs">${rcEsc(summary)}</span></button>`;
+    if (!this._open) return `<div class="fold">${head}</div>`;
+    const total = Math.max(1, n ? n.now - n.start : 1);
+    const strip = n
+      ? `<div class="nx"><span>${rcEsc(this._clock(n.start))}</span><span>${rcEsc(this._t("now"))}</span></div>
+         <div class="ns">${n.segs.map(([a, b, k]) => `<span class="k-${k}" style="flex:${(((b - a) / total) * 100).toFixed(2)}"></span>`).join("")}</div>
+         <div class="lg">${[...new Set(n.segs.map((s) => s[2]))].map((k) => `<span class="k-${k}"><i></i>${rcEsc(this._t(`k_${k}`))}</span>`).join("")}</div>`
+      : "";
+    const when = (st) => {
+      const t = Date.parse(st.state);
+      return Number.isFinite(t) ? this._ago(t) : st.state;
+    };
+    const rows = [
+      feed ? `<button class="ln" data-id="${rcEsc(feed.entity_id)}"><span><ha-icon icon="mdi:baby-bottle-outline"></ha-icon>${rcEsc(this._t("last_feed"))}</span><b>${rcEsc(when(feed))}</b></button>` : "",
+      diaper ? `<button class="ln" data-id="${rcEsc(diaper.entity_id)}"><span><ha-icon icon="mdi:human-baby-changing-table"></ha-icon>${rcEsc(this._t("last_diaper"))}</span><b>${rcEsc(when(diaper))}</b></button>` : "",
+    ].join("");
+    return `<div class="fold">${head}${strip}${rows}</div>`;
+  }
+
+
+  _draw(m) {
+    const c = this._config;
+    const dark = this._dark();
+    const night = this._night();
+    const states = Object.values(m.roles).map((id) => {
+      const st = this._hass.states[id];
+      return [id, st?.state, st?.last_changed, st?.attributes?.brightness, st?.attributes?.options];
+    });
+    const video = [this._full, this._pseudo, this._ptzOpen, this._muted, this._visible, this._playerReady];
+    if (!this._changed([states, m.status, m.ribbon, m.night, dark, night, this._open, video])) {
+      this._updatePlayer(m);
+      return;
+    }
+    const sub = c.show_subtitle !== false ? this._subText(m) : "";
+    const subHtml = sub ? `<div class="subt">${rcEsc(sub)}</div>` : "";
+    const head =
+      c.illustration !== false
+        ? this._banner(m, subHtml, this._ground(null))
+        : `<div class="head${c.navigation_path ? " nav" : ""}"${c.navigation_path ? ' role="link" tabindex="0"' : ""}>
+            <div class="badge"><ha-icon icon="mdi:baby-carriage"></ha-icon></div>
+            <div class="tt"><div class="trow"><div class="title">${rcEsc(c.title || this._t("title"))}</div><span class="pill"><span class="pt">${rcEsc(this._statusText(m))}</span></span></div>${subHtml}</div>
+          </div>`;
+    const rest = `${this._tileGrid(m)}${this._ribbon(m)}${this._actions(m)}${this._detections(m)}${this._tonight(m)}`;
+    this._layout(m, `lvl-${BM_LEVEL[m.status]} st-${m.status}${dark ? " dk" : ""}`, head, rest);
+    this._fitPill();
+  }
+
+  // The card is drawn in three parts: the header and the rest are rewritten at each change, the video in between is
+  // kept, so that the live stream goes on (only its controls are rewritten).
+  _layout(m, cls, head, rest) {
+    const root = this.shadowRoot;
+    const active = this._byPointer ? null : root.activeElement;
+    const focusKey = active?.dataset?.k ?? active?.dataset?.v;
+    if (!this._skel) {
+      root.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
+        <ha-card><div class="top"></div><div class="vid" tabindex="-1"><div class="vs"></div><div class="vctl"></div></div><div class="rest"></div></ha-card>`;
+      const q = (sel) => root.querySelector(sel);
+      this._skel = { card: q("ha-card"), top: q(".top"), vid: q(".vid"), vs: q(".vs"), vctl: q(".vctl"), rest: q(".rest") };
+      this._streamKey = null;
+      const vid = this._skel.vid;
+      vid.addEventListener("click", (ev) => this._onVideoClick(ev));
+      vid.addEventListener("pointerdown", (ev) => this._onPtzDown(ev));
+      vid.addEventListener("keydown", (ev) => this._onVideoKey(ev));
+      vid.addEventListener("change", (ev) => this._onPreset(ev));
+    }
+    const k = this._skel;
+    // Pseudo fullscreen: the card's containment (container queries) and clipping would keep the fixed video inside it.
+    k.card.className = `${cls}${this._pseudo ? " pfs" : ""}`;
+    k.top.innerHTML = head;
+    k.rest.innerHTML = rest;
+    const shown = this._videoShown(m);
+    k.vid.hidden = !shown;
+    k.vid.className = `vid${this._full ? " full" : ""}${this._pseudo ? " pseudo" : ""}`;
+    k.vctl.innerHTML = shown ? this._videoControls(m) : "";
+    this._syncStream(m);
+    if (this._config.navigation_path) {
+      const h = k.top.querySelector(".head");
+      if (h) rcBindNav(h, this._config.navigation_path);
+    }
+    this._bindAfter(k.top);
+    this._bindAfter(k.rest);
+    if (focusKey) root.querySelector(`[data-k="${focusKey}"], [data-v="${focusKey}"]`)?.focus({ preventScroll: true });
+  }
+
+  // ── Video ──
+  _videoShown(m) {
+    return !!m.s("camera") && this._config.show_video !== false;
+  }
+
+  // What the video shows: the live stream, the still, or nothing (offline, privacy: a panel says why).
+  _videoMode(m) {
+    const cam = m.s("camera");
+    if (!this._videoShown(m) || bmGone(cam) || m.status === "privacy") return "none";
+    return this._config.live !== false && this._visible !== false ? "live" : "still";
+  }
+
+  _setVisible() {
+    const visible = this._onScreen !== false && !document.hidden;
+    if (visible === this._visible) return;
+    this._visible = visible;
+    this._sig = null;
+    this._render();
+  }
+
+  _dropStream() {
+    this._player = null;
+    this._still = null;
+    this._streamKey = null;
+    this._playerReady = false;
+    if (this._skel?.vs) this._skel.vs.innerHTML = "";
+  }
+
+  // The stream in place: Home Assistant's player (live), the camera's picture (still), or nothing. A new player only
+  // when the camera, the mode or the HD / SD stream changes.
+  _syncStream(m) {
+    const vs = this._skel?.vs;
+    if (!vs) return;
+    const cam = m.s("camera");
+    const mode = this._videoMode(m);
+    const key = mode === "none" ? "none" : `${mode}:${cam.entity_id}:${m.s("quality")?.state ?? ""}`;
+    if (key !== this._streamKey) {
+      this._dropStream();
+      this._streamKey = key;
+      if (mode === "live" && customElements.get("ha-camera-stream")) {
+        this._player = document.createElement("ha-camera-stream");
+        this._playerReady = true;
+        vs.appendChild(this._player);
+      } else if (mode !== "none") {
+        // Still (or live while the player loads): the camera's picture.
+        this._still = document.createElement("img");
+        this._still.alt = "";
+        vs.appendChild(this._still);
+        if (mode === "live")
+          bmLoadStream(cam.entity_id)
+            .then(() => {
+              this._streamKey = null;
+              this._sig = null;
+              this._render();
+            })
+            .catch(() => {});
+      }
+    }
+    this._updatePlayer(m);
+  }
+
+  _updatePlayer(m) {
+    const cam = m.s("camera");
+    if (this._player && cam) {
+      this._player.hass = this._hass;
+      this._player.stateObj = cam;
+      this._player.muted = this._muted !== false;
+      this._player.controls = false;
+    }
+    if (this._still && cam?.attributes?.entity_picture && !this._still.getAttribute?.("src")) this._still.src = cam.attributes.entity_picture;
+  }
+
+  _refreshStill() {
+    const pic = this._items?.s?.("camera")?.attributes?.entity_picture;
+    if (!this._still || !pic) return;
+    this._still.src = `${pic}${pic.includes("?") ? "&" : "?"}t=${Date.now()}`;
+  }
+
+  // The pan / tilt buttons: { up, down, left, right } (the ones the device has), with `stop` for continuous moves.
+  _ptz(m) {
+    if (this._config.ptz === false) return null;
+    const dirs = Object.fromEntries(BM_PTZ_DIRS.filter((d) => m.roles[`ptz_${d}`]).map((d) => [d, m.roles[`ptz_${d}`]]));
+    return Object.keys(dirs).length ? dirs : null;
+  }
+
+  _videoControls(m) {
+    const cam = m.s("camera");
+    const mode = this._videoMode(m);
+    const btn = (v, icon, label, extra = "") => `<button class="gl vb" data-v="${v}" title="${rcEsc(label)}" aria-label="${rcEsc(label)}"${extra}><ha-icon icon="${icon}"></ha-icon></button>`;
+    if (mode === "none") {
+      const privacy = m.status === "privacy";
+      return `<div class="vph"><ha-icon icon="${privacy ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(privacy ? "privacy_on" : "st_offline"))}</span>
+        ${privacy && m.roles.privacy ? `<button class="gl show" data-v="unprivacy">${rcEsc(this._t("show_camera"))}</button>` : ""}</div>`;
+    }
+    const motion = bmIsOn(m.s("motion"));
+    const left = `<div class="vtl">${mode === "live" ? `<span class="gl live"><span class="rec"></span>${rcEsc(this._t("live"))}</span>` : ""}
+      ${motion ? `<span class="gl mot"><ha-icon icon="mdi:motion-sensor"></ha-icon>${rcEsc(this._t("v_motion"))}</span>` : ""}</div>`;
+    const quality = m.s("quality");
+    const q = String(quality?.state ?? "").toLowerCase();
+    const right = [
+      mode === "live" ? btn("sound", this._muted !== false ? "mdi:volume-off" : "mdi:volume-high", this._t(this._muted !== false ? "sound_on" : "sound_off")) : "",
+      quality && (q === "hd" || q === "sd") ? `<button class="gl vb q" data-v="quality" title="${rcEsc(this._t("quality"))}">${q.toUpperCase()}</button>` : "",
+      mode === "live" && document.pictureInPictureEnabled ? btn("pip", "mdi:picture-in-picture-bottom-right", this._t("pip")) : "",
+      btn("details", "mdi:information-outline", this._t("details")),
+      btn("full", this._full ? "mdi:fullscreen-exit" : "mdi:fullscreen", this._t(this._full ? "close" : "fullscreen")),
+    ].join("");
+    const ptz = this._ptz(m);
+    const padOpen = ptz && (this._ptzOpen || this._full);
+    const stop = m.roles.ptz_stop;
+    const pad = padOpen
+      ? `<div class="pad" role="group" aria-label="${rcEsc(this._t("ptz"))}">${BM_PTZ_DIRS.map((d) => {
+          const id = ptz[d];
+          const off = !id || bmGone(this._hass.states[id]);
+          return `<button class="pa p-${d}${off ? " dis" : ""}" data-v="move" data-dir="${d}"${id ? ` data-entity="${rcEsc(id)}"` : ""}${stop ? ` data-stop="${rcEsc(stop)}"` : ""} title="${rcEsc(this._t(`ptz_${d}`))}" aria-label="${rcEsc(this._t(`ptz_${d}`))}"><ha-icon icon="${BM_PTZ_ICON[d]}"></ha-icon></button>`;
+        }).join("")}</div>`
+      : "";
+    const presets = padOpen ? (m.s("preset")?.attributes?.options ?? []) : [];
+    const select = presets.length
+      ? `<select class="presetsel" data-v="preset" aria-label="${rcEsc(this._t("preset"))}"><option value="" disabled selected>${rcEsc(this._t("preset"))}</option>${presets.map((o) => `<option value="${rcEsc(o)}">${rcEsc(o)}</option>`).join("")}</select>`
+      : "";
+    const ptzBtn = ptz && !this._full ? btn("ptz", "mdi:arrow-all", this._t("ptz"), ` aria-pressed="${!!this._ptzOpen}"`) : "";
+    return `${left}<div class="vtr">${right}</div>${select}${pad}<div class="vbr">${ptzBtn}</div>`;
+  }
+
+  _onVideoClick(ev) {
+    const m = this._items;
+    if (!m) return;
+    const b = ev.composedPath().find((n) => n.dataset?.v);
+    if (!b) {
+      // A tap on the picture: fullscreen and back.
+      if (this._videoMode(m) !== "none") this._toggleFull();
+      return;
+    }
+    ev.stopPropagation();
+    const v = b.dataset.v;
+    if (v === "move") {
+      // From the keyboard (Enter / Space): one step; the pointer moves on its press (_onPtzDown).
+      if (ev.detail === 0) this._move(b.dataset);
+      return;
+    }
+    if (v === "preset") return;
+    if (v === "sound") this._muted = this._muted === false;
+    else if (v === "quality") {
+      const q = String(m.s("quality")?.state ?? "").toLowerCase();
+      rcCall(this._hass, "select", "select_option", { entity_id: m.roles.quality, option: q === "hd" ? "sd" : "hd" });
+    } else if (v === "pip") this._pip();
+    else if (v === "details") rcMoreInfo(this, m.roles.camera);
+    else if (v === "full") return this._toggleFull();
+    else if (v === "ptz") this._ptzOpen = !this._ptzOpen;
+    else if (v === "unprivacy") rcCall(this._hass, "switch", "turn_off", { entity_id: m.roles.privacy });
+    this._sig = null;
+    this._render();
+  }
+
+  // A preset chosen: the camera goes there; the list shows its placeholder again.
+  _onPreset(ev) {
+    const sel = ev.composedPath().find((n) => n.dataset?.v === "preset");
+    if (!sel?.value) return;
+    rcCall(this._hass, "select", "select_option", { entity_id: this._items.roles.preset, option: sel.value });
+    sel.value = "";
+  }
+
+  // An arrow pressed: one step, then one every BM_PTZ_REPEAT_MS while held; with a stop button, one continuous move
+  // from the press, stopped at the release.
+  _onPtzDown(ev) {
+    const b = ev.composedPath().find((n) => n.dataset?.v === "move");
+    if (!b || ev.button > 0) return;
+    ev.preventDefault?.();
+    this._stopRepeat();
+    const data = { ...b.dataset };
+    if (b.classList.contains("dis") || !data.entity) return;
+    this._move(data);
+    this._held = data;
+    if (!data.stop)
+      this._repeat = setTimeout(() => {
+        this._repeat = setInterval(() => this._move(data), BM_PTZ_REPEAT_MS);
+      }, BM_PTZ_HOLD_MS);
+    this._repeatAbort = new AbortController();
+    const opts = { signal: this._repeatAbort.signal };
+    const stop = () => this._stopRepeat();
+    window.addEventListener("pointerup", stop, opts);
+    window.addEventListener("pointercancel", stop, opts);
+  }
+
+  _stopRepeat() {
+    if (this._held?.stop) rcCall(this._hass, "button", "press", { entity_id: this._held.stop });
+    clearTimeout(this._repeat);
+    clearInterval(this._repeat);
+    this._repeat = null;
+    this._held = null;
+    this._repeatAbort?.abort();
+    this._repeatAbort = null;
+  }
+
+  _move(data) {
+    if (data.entity) rcCall(this._hass, "button", "press", { entity_id: data.entity });
+  }
+
+  // Arrow keys move the camera while the pad is shown (always in fullscreen); not in the preset list.
+  _onVideoKey(ev) {
+    const dir = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[ev.key];
+    if (!dir || ev.composedPath().some((n) => n.localName === "select")) return;
+    const b = this._skel?.vctl.querySelector(`.pa.p-${dir}`);
+    if (!b || b.classList.contains("dis")) return;
+    ev.preventDefault();
+    this._move(b.dataset);
+    if (b.dataset.stop) setTimeout(() => rcCall(this._hass, "button", "press", { entity_id: b.dataset.stop }), BM_PTZ_HOLD_MS);
+  }
+
+  // Fullscreen: the browser's own on the video, else (iPhone) the video covering the screen; the screen stays awake.
+  async _toggleFull(on = !this._full) {
+    const vid = this._skel?.vid;
+    if (on) {
+      this._full = true;
+      this._pseudo = !(vid?.requestFullscreen && document.fullscreenEnabled);
+      if (!this._pseudo) await vid.requestFullscreen().catch(() => (this._pseudo = true));
+      this._wake(true);
+    } else {
+      if (document.fullscreenElement) await document.exitFullscreen?.().catch(() => {});
+      this._full = false;
+      this._pseudo = false;
+      this._wake(false);
+    }
+    this._sig = null;
+    this._render();
+  }
+
+  _wake(on) {
+    if (!on) {
+      this._wakeLock?.release?.().catch?.(() => {});
+      this._wakeLock = null;
+      return;
+    }
+    if (this._wakeLock || !globalThis.navigator?.wakeLock?.request) return;
+    globalThis.navigator.wakeLock
+      .request("screen")
+      .then((lock) => (this._wakeLock = lock))
+      .catch(() => {});
+  }
+
+  async _pip() {
+    const video = bmFindMedia(this._skel?.vs, "video");
+    if (!video) return;
+    try {
+      if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
+      else await video.requestPictureInPicture();
+    } catch {
+      // Not allowed (no user gesture, MJPEG): nothing to do.
+    }
+  }
+
+  _act(k) {
+    const m = this._items;
+    const id = (role) => m.roles[role];
+    if (k === "light") rcCall(this._hass, "light", "toggle", { entity_id: id("night_light") });
+    else if (k === "mute" || k === "track" || k === "privacy") rcCall(this._hass, "switch", "toggle", { entity_id: id(k) });
+    else if (k === "lullaby") {
+      const e = id("lullaby");
+      const domain = e.split(".")[0];
+      if (domain === "media_player") rcCall(this._hass, "media_player", "media_play_pause", { entity_id: e });
+      else if (domain === "script") rcCall(this._hass, "script", "turn_on", { entity_id: e });
+      else rcCall(this._hass, "homeassistant", "toggle", { entity_id: e });
+    } else if (k === "live") {
+      // Fullscreen live video, or the camera's details when the card shows no video.
+      if (this._videoMode(m) !== "none") this._toggleFull(true);
+      else rcMoreInfo(this, id("camera"));
+    } else if (k === "tonight") {
+      this._open = !this._open;
+      this._sig = null;
+      this._render();
+    }
+  }
+
+  _bindAfter(root) {
+    for (const b of root.querySelectorAll("[data-k]") || []) {
+      const k = b.dataset.k;
+      const role = { light: "night_light", lullaby: "lullaby", mute: "mute", track: "track", privacy: "privacy" }[k];
+      if (role) {
+        // Tap: toggle; hold: the entity's details (the night light's brightness).
+        this._bindPress(b, { onTap: () => this._act(k), onHold: () => rcMoreInfo(this, this._items.roles[role]) });
+      } else {
+        b.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          this._act(k);
+        });
+      }
+    }
+    for (const b of root.querySelectorAll(".btile[data-id], .ln[data-id], .det[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
+  }
+
+  static styles = `
+    ha-card { --c: var(--rc-ok); }
+    ha-card.lvl-ok { --c: #1d9e75; } ha-card.lvl-warn { --c: #ba7517; } ha-card.lvl-alert { --c: var(--rc-alert); } ha-card.lvl-off { --c: #888780; }
+    .t-amber { --t: #ba7517; } .t-blue { --t: #378add; } .t-teal { --t: #1d9e75; } .t-red { --t: #e24b4a; } .t-pink { --t: #d4537e; } .t-purple { --t: #7f77dd; }
+    .v-ok { --v: #639922; } .v-warn { --v: #ba7517; } .v-alert { --v: #e24b4a; } .v-idle { --v: #888780; }
+    .tt { flex: 1 1 0; min-width: 5ch; display: flex; flex-direction: column; }
+    .tt .title { flex: none; }
+    .subt { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    :host([hide-title]) .head .tt { visibility: hidden; }
+    button { font: inherit; }
+    .vid { position: relative; margin-top: 12px; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; width: 100%;
+           background: #17152e; cursor: pointer; outline: none; }
+    .vid[hidden] { display: none; }
+    .vs, .vs > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    .vs > img { object-fit: cover; }
+    .vid.full, .vid:fullscreen { aspect-ratio: auto; border-radius: 0; background: #000; cursor: default; }
+    .vid.full .vs > img { object-fit: contain; }
+    .vid.pseudo { position: fixed; inset: 0; z-index: 9999; margin: 0; }
+    ha-card.pfs { container-type: normal; contain: none; overflow: visible; }
+    .vctl { position: absolute; inset: 0; pointer-events: none; }
+    .vctl > * { pointer-events: auto; }
+    .vtl { position: absolute; left: 8px; top: 8px; display: flex; gap: 6px; pointer-events: none; }
+    .vtr { position: absolute; right: 8px; top: 8px; display: flex; gap: 6px; }
+    .vbr { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+    .gl { all: unset; position: relative; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #fff;
+          background: rgba(20,20,30,.38); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); backdrop-filter: blur(4px); border-radius: 999px; }
+    .gl.live, .gl.mot { padding: 2px 8px; }
+    .gl.mot { color: #fac775; }
+    .gl.mot ha-icon { animation: rc-pulse 1.6s ease-in-out infinite; }
+    .rec { width: 6px; height: 6px; border-radius: 50%; background: #e24b4a; }
+    .vb { width: 30px; height: 30px; justify-content: center; cursor: pointer; }
+    .vb.q { width: auto; padding: 0 9px; font-weight: 500; }
+    .gl ha-icon { --mdc-icon-size: 16px; }
+    .vb[aria-pressed="true"] { color: #fac775; }
+    .gl:focus-visible, .pa:focus-visible, .presetsel:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    @media (hover: hover) { .vid:not(.full):not(:hover):not(:focus-within) .vtr, .vid:not(.full):not(:hover):not(:focus-within) .vbr { opacity: 0; } }
+    .vtr, .vbr { transition: opacity .2s; }
+    .vph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+           color: #b4b2a9; font-size: 13px; cursor: default; }
+    .vph ha-icon { --mdc-icon-size: 36px; }
+    .gl.show { padding: 5px 12px; font-size: 12px; cursor: pointer; }
+    /* The round pan / tilt pad, bottom right, light enough to see through. */
+    .pad { position: absolute; right: 8px; bottom: 44px; width: 108px; height: 108px; border-radius: 50%;
+           background: rgba(20,20,30,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); backdrop-filter: blur(3px); }
+    .vid.full .pad { bottom: 16px; right: 16px; width: 132px; height: 132px; }
+    .pa { all: unset; position: absolute; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: #fff; cursor: pointer;
+          touch-action: none; user-select: none; -webkit-user-select: none; }
+    .pa:active { background: rgba(255,255,255,.22); }
+    .pa ha-icon { --mdc-icon-size: 26px; }
+    .pa.dis { opacity: .35; cursor: default; }
+    .p-up { top: 2px; left: calc(50% - 18px); } .p-down { bottom: 2px; left: calc(50% - 18px); }
+    .p-left { left: 2px; top: calc(50% - 18px); } .p-right { right: 2px; top: calc(50% - 18px); }
+    .presetsel { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 140px); height: 30px; padding: 0 10px; border-radius: 15px;
+                 border: 1px solid rgba(255,255,255,.3); color: #fff; background: rgba(20,20,30,.5); font: inherit; font-size: 12px; }
+    .presetsel option { color: #000; }
+    .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .btile { all: unset; position: relative; box-sizing: border-box; min-width: 0; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center;
+            gap: 8px; padding: 8px 9px; border-radius: 10px; background: color-mix(in srgb, var(--t) 7%, var(--secondary-background-color, rgba(127,127,127,.08))); }
+    .btile:focus-visible, .act:focus-visible, .fh:focus-visible, .ln:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .ti { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--t);
+          background: color-mix(in srgb, var(--t) 16%, transparent); }
+    .ti ha-icon { --mdc-icon-size: 16px; }
+    .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .tn { font-size: 13px; font-weight: 500; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tv { font-size: 11px; color: color-mix(in srgb, var(--v) 70%, var(--primary-text-color, #212121)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    ha-card.dk .tv { color: color-mix(in srgb, var(--v) 65%, #fff); }
+    .dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--v); }
+    .rg { position: relative; flex: 1 0 100%; height: 4px; border-radius: 2px; background: var(--divider-color, rgba(127,127,127,.25)); }
+    .rg span { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: color-mix(in srgb, var(--t) 55%, transparent); }
+    .rg em { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px; background: var(--primary-text-color); }
+    .sec { display: flex; justify-content: space-between; gap: 8px; margin: 12px 0 5px; font-size: 11px; color: var(--secondary-text-color); }
+    .sec span:last-child { text-align: right; }
+    .rb { display: flex; align-items: flex-end; gap: 3px; height: 36px; }
+    .rb span { flex: 1; border-radius: 3px; }
+    .rb .r1 { background: #5dcaa5; } .rb .r2 { background: #ef9f27; } .rb .r3 { background: #e24b4a; }
+    .rbx, .nx { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; color: var(--secondary-text-color); }
+    .acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 12px; }
+    .act { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0;
+           border-radius: 10px; box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.25)); font-size: 11px; color: var(--secondary-text-color);
+           touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+    .act ha-icon { --mdc-icon-size: 18px; }
+    .act span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; box-sizing: border-box; }
+    .act.on { color: var(--primary-text-color); }
+    .act.on ha-icon { color: #ba7517; }
+    .act:hover { background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+    .dets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .det { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 6px; border-radius: 999px;
+           font-size: 11px; color: var(--secondary-text-color); background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+    .det ha-icon { --mdc-icon-size: 14px; }
+    .det .dn { color: var(--primary-text-color); }
+    .det.on ha-icon { color: #1d9e75; }
+    .det:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .fold { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+    .fh { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .fh ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
+    .fn { font-weight: 500; color: var(--primary-text-color); }
+    .fs { margin-left: auto; font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ns { display: flex; gap: 2px; height: 12px; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+    .k-asleep, .k-calm { --k: #5dcaa5; } .k-awake { --k: #b4b2a9; } .k-noise { --k: #ef9f27; } .k-cry { --k: #e24b4a; }
+    .ns span { background: var(--k); min-width: 2px; }
+    .lg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 4px; font-size: 11px; color: var(--secondary-text-color); }
+    .lg span { display: inline-flex; align-items: center; gap: 4px; }
+    .lg i { width: 8px; height: 8px; border-radius: 2px; background: var(--k); }
+    .ln { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; padding: 6px 0;
+          border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); font-size: 12px; color: var(--secondary-text-color); }
+    .ln span { display: inline-flex; align-items: center; gap: 6px; }
+    .ln ha-icon { --mdc-icon-size: 16px; }
+    .ln b { font-weight: 500; color: var(--primary-text-color); }
+    /* Illustrated header (banner): 90 px edge to edge, the nursery at the right, a 10 px floor strip. */
+    .banner { position: relative; display: flex; height: 90px; margin: -12px -12px 0; overflow: hidden;
+              background: linear-gradient(180deg, #e6f1fb 0%, #dcebfa 100%);
+              --bt: #042c53; --bs: #185fa5; --ic: color-mix(in srgb, var(--c) 80%, #10283f); --sw: min(200px, 56%); }
+    .banner.night { background: linear-gradient(180deg, #262262 0%, #2c2870 100%); --bt: #fff; --bs: #cfc8f2; --ic: color-mix(in srgb, var(--c) 60%, #fff); }
+    .st-offline .banner { background: #2c2c2a; --bt: #d3d1c7; --bs: #b4b2a9; --ic: #b4b2a9; }
+    .banner .head { position: relative; z-index: 1; flex: 1; min-width: 0; height: 80px; box-sizing: border-box;
+                    padding: 0 calc(var(--sw) + 4px) 0 14px; flex-wrap: nowrap; }
+    .banner .head::after { content: none; }
+    .banner .badge { position: relative; color: var(--ic); background: rgba(255,255,255,.7); box-shadow: inset 0 0 0 1px rgba(13,42,69,.12); }
+    .banner.night .badge, .st-offline .banner .badge { background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+    .banner .title { color: var(--bt); }
+    .banner .subt { color: var(--bs); font-size: 13px; }
+    .banner .room { position: absolute; right: 0; bottom: 10px; width: var(--sw); height: calc(80px * var(--sk, 1)); }
+    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: #b5d4f4; display: flex; gap: 1px; }
+    .banner.night .ground { background: #3c3489; }
+    .st-offline .banner .ground { background: #444441; }
+    .banner .ground.rib { background: none; }
+    .banner .ground.rib span { flex: 1; }
+    .st-offline .banner .ground.rib span { background: #5f5e5a !important; }
+    .banner .zoom { position: absolute; z-index: 2; top: 5px; right: 5px; width: 24px; height: 24px; margin: 0; color: #0c447c;
+                    background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); backdrop-filter: blur(4px); }
+    .banner.night .zoom, .st-offline .banner .zoom { color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+    .banner .zoom:hover { background: rgba(255,255,255,.75); color: #0c447c; }
+    .banner.night .zoom:hover { background: rgba(255,255,255,.22); color: #fff; }
+    .banner .tt { min-width: 0; flex: 1 1 auto; }
+    .trow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .trow > .title { flex: 0 1 auto; min-width: 0; }
+    .trow > .bpill, .trow > .pill { flex: none; max-width: none; }
+    :host([hide-title]) .trow .title { visibility: hidden; }
+    .head:has(.trow) { flex-wrap: nowrap; }
+    .head:has(.trow)::after { content: none; }
+    .bpill { display: inline-flex; align-items: center; gap: 4px; min-width: 0; box-sizing: border-box; overflow: hidden;
+             white-space: nowrap; padding: 1px 8px; border-radius: 12px; font-size: 11px; font-weight: 500; line-height: 16px;
+             background: color-mix(in srgb, var(--c) 18%, rgba(255,255,255,.78)); color: color-mix(in srgb, var(--c) 45%, #0d2a45); }
+    .bpill ha-icon { --mdc-icon-size: 12px; flex: none; }
+    .banner.night .bpill, .st-offline .banner .bpill { background: color-mix(in srgb, var(--c) 30%, rgba(8,18,38,.55)); color: color-mix(in srgb, var(--c) 35%, #ffffff); }
+    .bpt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    [data-wrap] .trow { display: contents; }
+    [data-wrap] .trow > .bpill, [data-wrap] .trow > .pill { order: 9; align-self: flex-start; max-width: 100%; margin-top: 3px; }
+    .banner[data-wrap] .trow > .bpill { max-width: calc(100cqw - 80px); }
+    [data-wrap] .subt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    [data-dot] .bpill { padding: 0; background: none; }
+    [data-dot] .bpill ha-icon, [data-dot] .bpt, [data-dot] .trow > .pill .pt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    [data-dot] .bpill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+    [data-dot] .trow > .pill { padding: 0; width: 18px; height: 18px; justify-content: center; background: none; }
+    [data-dot] .trow > .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+    @container (max-width: 200px) {
+      .bpill { padding: 0; background: none; }
+      .bpill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+      .bpill ha-icon, .bpt, .trow > .pill .pt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .trow > .pill { padding: 0; width: 18px; height: 18px; justify-content: center; background: none; }
+      .trow > .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+    }
+    ha-card.bn { padding: 0; }
+    ha-card.bn > .banner { margin: 0; }
+    @container (max-width: 420px) { .banner { --sw: 150px; --sk: .75; } }
+    @container (max-width: 340px) { .banner { --sw: 112px; --sk: .62; } .tiles { grid-template-columns: minmax(0, 1fr); } }
+    @container (max-width: 260px) { .banner { --sw: 70px; --sk: .5; } }
+    /* The mini card's nursery stays clear of the zoom button. */
+    ha-card.bn > .banner .room { right: 30px; }
+    ha-card.bn > .banner .head { padding-right: calc(var(--sw) + 34px); }
+  `;
+}
+
+// The entity of a role (the tiles' details).
+const bmRoleOf = (m, role) => m.roles[role] ?? "";
+
+// ── Editor ───────────────────────────────────────────────────────────────────
+const bmSchema = (booleans) => (lang) => [
+  { name: "device", selector: { device: {} } },
+  { name: "title", selector: { text: {} } },
+  { name: "navigation_path", selector: { navigation: {} } },
+  ...rcBooleans(...booleans),
+  {
+    name: "illustration_theme",
+    selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: rcT(BM_I18N, lang, `ed_theme_${value}`) })) } },
+  },
+  { name: "night_start", selector: { time: {} } },
+  { name: "noise_threshold", selector: { number: { min: 20, max: 120, step: 1, unit_of_measurement: "dB", mode: "box" } } },
+  ...rcAdvanced(BM_I18N, lang, "entities", "ideal_temperature", "ideal_humidity", "language"),
+];
+
+const BM_HELPERS = ["device", "title", "live", "night_start", "noise_threshold", "zoom", "entities", "ideal_temperature", "ideal_humidity", "language"];
+
+const BabyMonitorCardEditor = rcEditor({
+  card: BabyMonitorCard,
+  helpers: BM_HELPERS,
+  schema: bmSchema(["show_title", "show_subtitle", "show_video", "live", "ptz", "show_tonight", "illustration", "animations"]),
+});
+
+rcRegister(BabyMonitorCard, BabyMonitorCardEditor, "Baby Monitor Card", "A baby monitor on one card: the nursery, the live video, the room's climate, the sound of the last hour, the night light, the lullaby and the night so far");
+
+// ── Mini card ────────────────────────────────────────────────────────────────
+// The banner alone: the title and the status, the climate under it, the nursery, and the sound of the last hour as the
+// floor strip; the zoom button opens the full card in place.
+class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-card", "") {
+  getCardSize() {
+    return this._zoomed ? super.getCardSize() : 2;
+  }
+
+  _drawMini(m) {
+    const night = this._night();
+    const dark = this._dark();
+    const states = Object.values(m.roles).map((id) => [id, this._hass.states[id]?.state]);
+    if (!this._changed(["mini", states, m.status, m.ribbon, night, dark])) return;
+    // The compact view takes the whole card: the full card's parts (and its stream) are rebuilt when zoomed in again.
+    this._skel = null;
+    this._dropStream();
+    const c = this._config;
+    const sub = c.show_subtitle !== false ? this._subText(m) : "";
+    this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
+      <ha-card class="lvl-${BM_LEVEL[m.status]} st-${m.status} bn${dark ? " dk" : ""}">${this._banner(m, sub ? `<div class="subt">${rcEsc(sub)}</div>` : "", this._ground(m.ribbon))}</ha-card>`;
+    const root = this.shadowRoot;
+    if (c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
+    this._fitPill();
+  }
+}
+
+const BabyMonitorMiniCardEditor = rcEditor({
+  card: BabyMonitorMiniCard,
+  helpers: BM_HELPERS,
+  schema: bmSchema(["show_title", "show_subtitle", "show_video", "live", "ptz", "show_tonight", "illustration", "animations", "zoom"]),
+});
+
+rcRegister(BabyMonitorMiniCard, BabyMonitorMiniCardEditor, "Baby Monitor Mini Card", "The baby monitor on two lines: the status, the room's climate, the nursery and the sound of the last hour, with a zoom to the full card");

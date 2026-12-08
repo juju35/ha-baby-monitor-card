@@ -1,0 +1,248 @@
+# ha-baby-monitor-card
+
+<!-- ha-marketplace:exclude-start -->
+[![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
+[![HACS Validation](https://github.com/juju35/ha-baby-monitor-card/actions/workflows/hacs.yml/badge.svg)](https://github.com/juju35/ha-baby-monitor-card/actions/workflows/hacs.yml)
+[![Validate](https://github.com/juju35/ha-baby-monitor-card/actions/workflows/validate.yml/badge.svg)](https://github.com/juju35/ha-baby-monitor-card/actions/workflows/validate.yml)
+[![Lint](https://github.com/juju35/ha-baby-monitor-card/actions/workflows/lint.yml/badge.svg)](https://github.com/juju35/ha-baby-monitor-card/actions/workflows/lint.yml)
+[![Release](https://img.shields.io/github/v/release/juju35/ha-baby-monitor-card)](https://github.com/juju35/ha-baby-monitor-card/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/juju35/ha-baby-monitor-card/blob/main/LICENSE)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/julienstep9)
+<!-- ha-marketplace:exclude-end -->
+
+<p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/icon.svg" alt="Baby Monitor Card" width="120"></p>
+
+<p align="center">
+  <a href="https://github.com/juju35/ha-tapo"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.svg" alt="Tapo" height="28"></a>&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="Home Assistant" height="36">
+</p>
+
+A Lovelace card for **baby monitors**: the nursery drawn in the header (the mobile turns, the night light glows, waves rise when the baby cries), the live video, the room's climate against its ideal range, the sound of the last hour, the night light, the lullaby and the night so far — for any baby monitor integration, and for the **Tapo C840** with [ha-tapo](https://github.com/juju35/ha-tapo).
+
+[![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=juju35&repository=ha-baby-monitor-card&category=plugin)
+
+| Card | Type | What it shows |
+|---|---|---|
+| [Baby monitor](#screenshots) | `custom:baby-monitor-card` | The nursery, the live video, the climate, the sound of the last hour, the actions, the detections and the night so far. |
+| [Baby monitor mini](#baby-monitor-mini) | `custom:baby-monitor-mini-card` | The status, the climate and the nursery on two lines, the sound of the last hour as its floor, with a zoom to the full card. |
+
+| Calm | Crying |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-calm.png" alt="Calm" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-crying.png" alt="Crying" width="400"> |
+
+## Features
+
+- **Status at a glance**: *Calm*, *Noise*, *Crying*, *Face covered*, *Out of the crib*, *Fence crossed*, *Privacy* or *Offline*, in the pill of the header and the colour of the card; under the title, how long the baby has been crying, since when the monitor is offline, or the room's climate
+- **Illustrated nursery**: a window (the moon and stars by night, the sun by day), the night light glowing when it is on, the crib and the baby, the mobile turning slowly when all is calm and shaking when the baby cries, *z* floating up, amber or red sound waves; grey when the monitor is offline; the dark theme brings the night
+- **Live video** in the card, with Home Assistant's own player (WebRTC through go2rtc, HLS or MJPEG, whichever the camera offers): a *Live* badge and a pulsing *Motion* badge on the picture; **sound** button (the stream starts muted, as browsers ask), **HD / SD** with ha-tapo's *Stream quality* select, **picture in picture**, the camera's **details**; **tap the picture for fullscreen** (the screen stays awake; on iPhone the card covers the screen), tap again or press Escape to come back; the stream stops while the card is off screen or the page hidden; `live: false` shows the camera's picture refreshed every 10 s
+- **Pan and tilt** (as on ha-camera): a button shows a round pad of four arrows in the corner of the picture (always in fullscreen); hold an arrow to keep moving, or use the arrow keys; step buttons (Tapo `move_*`, EZVIZ) repeat while held, continuous ones (Reolink `ptz_*` with `ptz_stop`) move from the press to the release; the camera's **preset positions** in a list beside the pad (ha-tapo's *Preset*, Reolink's `ptz_preset`, `move_to_preset`)
+- **Privacy**: while the privacy switch is on, the video gives way to a panel with a *Show the camera* button
+- **Climate tiles**: temperature and humidity against their ideal range (18–22 °C, 40–60 %, configurable), with a marker on the range; sound, night light (with its brightness), heart rate and oxygen (Owlet, Miku…), motion
+- **Sound of the last hour**: 12 bars of 5 minutes — calm, noise, crying — and when the baby last cried
+- **Actions**: night light (hold for its brightness), lullaby (a media player, a switch or a script), microphone mute, baby tracking, privacy, live video
+- **Tapo C840** (with [ha-tapo](https://github.com/juju35/ha-tapo) 1.4.0+): night light with brightness, crying and motion, microphone mute, privacy, baby tracking, and its detection settings as chips — crying, face cover, sleep, leaving, safe fence
+- **Tonight** (folded): the night strip from `night_start` — asleep, awake, noise, crying — the time asleep, the cries, and Baby Buddy's last feed and diaper change
+- **Entities found by themselves** from the monitor's device (or an area); any of them can be set by hand
+- **Mini card**: two lines and the nursery, the sound of the last hour as its floor strip; its zoom button opens the full card in place
+- Visual editor for both cards, light and dark themes, 22 languages, no external dependency
+
+## Supported integrations
+
+The card sorts the entities of the monitor's device into roles by their domain, device class and name; `entities:` sets any of them by hand. Among the integrations it works with:
+
+| | Integration | What the cards show |
+|:---:|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.svg" alt="Tapo" height="16"> | [Tapo Cameras (ha-tapo)](https://github.com/juju35/ha-tapo) (Marketplace) | Tapo C840 and other Tapo cameras: video, crying, motion, night light, mute, privacy, tracking, detection settings |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Philips Avent Baby Monitor](https://github.com/thekoma/aventproxy) (Marketplace) | SCD973 / SCD923: video, temperature, night light, lullabies, sound and motion |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [CuboAI](https://github.com/niruse/cuboai) (Marketplace) | Alerts, night light, camera status |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Nanit](https://github.com/indiefan/home_assistant_nanit) (add-on + MQTT) | Video, temperature, humidity |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Owlet](https://github.com/idomp/owlet) (Marketplace) | Heart rate and oxygen |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Harbor Sleep](https://www.home-assistant.io/integrations/harbor/) (built in) | Harbor baby monitor |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Baby Buddy](https://github.com/jcgoette/baby_buddy_homeassistant) (Marketplace) | Last feed and last diaper change |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Frigate](https://github.com/blakeblackshear/frigate-hass-integration), [FFmpeg noise](https://www.home-assistant.io/integrations/ffmpeg_noise/) (built in) | Crying and sound from any camera (Reolink, Tapo C2xx…) |
+
+<!-- ha-marketplace:exclude-start -->
+## Installation
+
+### Via the Marketplace (recommended)
+
+Click the button below to add the repository directly:
+
+[![Add to the Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=juju35&repository=ha-baby-monitor-card&category=plugin)
+
+Or manually:
+
+1. Open **Settings → Marketplace → Add from link** (top right; this needs a GitHub account connected)
+2. Add `https://github.com/juju35/ha-baby-monitor-card` — Type: **Dashboard**
+3. Open **Baby Monitor Card** and click **Install**
+4. Clear your browser cache and refresh
+
+The Marketplace registers the dashboard resource for you: `/local/community/ha-baby-monitor-card/ha-baby-monitor-card.js`.
+
+### Manual
+
+1. Download `ha-baby-monitor-card.js` and the `ha-baby-monitor-card.i18n.*.js` translation files from the [latest release](https://github.com/juju35/ha-baby-monitor-card/releases/latest)
+2. Copy them all to `/config/www/` (without the translation files, the cards show in English)
+3. Go to **Settings → Dashboards → Resources** → Add resource:
+   - URL: `/local/ha-baby-monitor-card.js`
+   - Type: **JavaScript Module**
+4. Clear your browser cache and refresh
+<!-- ha-marketplace:exclude-end -->
+
+## Configuration
+
+Every option is in the visual editor but `entities`, `ideal_temperature` and `ideal_humidity` (YAML, in its advanced section). In YAML:
+
+```yaml
+type: custom:baby-monitor-card
+device: 0123456789abcdef0123456789abcdef   # the baby monitor's device: its entities are found by themselves
+
+# Or any role by hand (an empty one leaves it out)
+type: custom:baby-monitor-card
+area: nursery
+entities:
+  camera: camera.nursery
+  cry: binary_sensor.nursery_crying
+  temperature: sensor.nursery_temperature
+  humidity: sensor.nursery_humidity
+  night_light: light.nursery_night_light
+  lullaby: media_player.nursery_speaker
+  last_feed: sensor.baby_last_feeding
+ideal_temperature: [19, 21]
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `device` | string | — | Both: the baby monitor's device (`device`, `area` or `entities` is needed) |
+| `area` | string | — | Both: an area whose entities are used when there is no `device` |
+| `entities` | map | — | Advanced (YAML only): role → entity, to set or replace a role: `camera`, `cry`, `sound`, `motion`, `temperature`, `humidity`, `night_light`, `lullaby`, `mute`, `privacy`, `track`, `ptz_up`, `ptz_down`, `ptz_left`, `ptz_right`, `ptz_stop`, `preset`, `quality`, `heart_rate`, `oxygen`, `sleep`, `face_cover`, `leave`, `fence`, `det_cry`, `det_face`, `det_sleep`, `det_leave`, `det_fence`, `last_feed`, `last_diaper` |
+| `title` | string | `Nursery` | Both: card title |
+| `navigation_path` | string | — | Both: a dashboard to open from the header |
+| `show_title` | boolean | `true` | Both: the title |
+| `show_subtitle` | boolean | `true` | Both: the line under the title (climate, crying for, offline since) |
+| `show_video` | boolean | `true` | Both: the video |
+| `live` | boolean | `true` | Both: the live stream (`false`: the camera's picture, refreshed every 10 s) |
+| `ptz` | boolean | `true` | Both: the pan / tilt pad and the preset positions |
+| `show_tonight` | boolean | `true` | Both: the night strip in the Tonight section |
+| `illustration` | boolean | `true` | Both: the illustrated nursery (a plain header otherwise) |
+| `illustration_theme` | string | `auto` | Both: `auto` (the Home Assistant theme: dark is night), `day` or `night` |
+| `animations` | boolean | `true` | Both: the mobile, the stars, the waves (still when the system asks for reduced motion) |
+| `night_start` | string | `19:00` | Both: when the night of the Tonight strip begins |
+| `noise_threshold` | number | `50` | Both: the level (dB) above which a sound level sensor counts as noise |
+| `ideal_temperature` | list | `[18, 22]` | Advanced (YAML only): `[min, max]` in the sensor's unit (64–72 in °F) |
+| `ideal_humidity` | list | `[40, 60]` | Advanced (YAML only): `[min, max]` |
+| `zoom` | boolean | `true` | Mini card: the zoom button |
+| `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |
+
+## Screenshots
+
+| Calm (night) | Crying |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-calm.png" alt="Calm" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-crying.png" alt="Crying" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-calm-dark.png" alt="Calm, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-crying-dark.png" alt="Crying, dark" width="400"> |
+
+| Noise (nap) | Offline |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-noise.png" alt="Noise" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-offline.png" alt="Offline" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-noise-dark.png" alt="Noise, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-offline-dark.png" alt="Offline, dark" width="400"> |
+
+| Tonight unfolded | Pan and tilt | Narrow |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-tonight.png" alt="Tonight" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-ptz.png" alt="Pan and tilt" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-narrow.png" alt="Narrow" width="300"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-tonight-dark.png" alt="Tonight, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-ptz-dark.png" alt="Pan and tilt, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-narrow-dark.png" alt="Narrow, dark" width="300"> |
+
+**Calm animation**: the mobile turns slowly, the stars twinkle and *z* float up (still with `animations: false`, or when the system asks for reduced motion).
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm-anim.gif" alt="Calm animation" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm-anim-dark.gif" alt="Calm animation, dark" width="400"> |
+
+**Crying animation**: the mobile shakes and red waves rise from the crib.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying-anim.gif" alt="Crying animation" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying-anim-dark.gif" alt="Crying animation, dark" width="400"> |
+
+**Noise animation**: amber waves rise from the crib.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-noise-anim.gif" alt="Noise animation" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-noise-anim-dark.gif" alt="Noise animation, dark" width="400"> |
+
+### Baby monitor mini
+
+| Calm | Crying | Zoomed in |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm.png" alt="Mini, calm" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying.png" alt="Mini, crying" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-zoom.png" alt="Mini, zoomed in" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm-dark.png" alt="Mini, calm, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying-dark.png" alt="Mini, crying, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-zoom-dark.png" alt="Mini, zoomed in, dark" width="400"> |
+
+## How it works
+
+- **Roles**: the entities of `device` (else of `area`) are sorted by domain, device class and name (entity id and translation key): a `camera`; a crying `binary_sensor`; a sound sensor (binary, or a level in dB); `temperature` and `humidity` sensors; a `light` for the night light; a `media_player`, switch or script for the lullaby; `mute`, `privacy` and baby tracking switches; heart rate and oxygen sensors; sleep, face cover, leaving and safe fence sensors; the detection settings (selects or switches named `…_detection`). Baby Buddy's last feed and diaper change sensors are found anywhere. `entities:` wins
+- **Status**: offline (the camera, else the main sensor, unavailable), then face covered, out of the crib, fence crossed, crying, privacy, noise, calm
+- **Sound of the last hour and Tonight**: the history of the crying, sound and sleep sensors since `night_start` (at least the last hour), from the recorder, fetched again every minute and at each change of them; a bar is red with crying in its 5 minutes, amber with noise
+- **Actions**: night light `light.toggle`; lullaby `media_player.media_play_pause`, `script.turn_on` or a toggle; mute, tracking and privacy `switch.toggle`; hold an action for its details
+- **Live video**: Home Assistant's own player (`ha-camera-stream`, loaded with the picture cards when needed), kept across the card's redraws so that the stream never restarts; a new player only when the camera, the mode or the HD / SD stream changes; stopped off screen, in a hidden page and when the card leaves the page
+- **Pan and tilt**: `button.press` on the arrow's button, again every 350 ms after 500 ms while held; with a stop button, one press at the start and the stop at the release; a preset is `select.select_option`
+- **Tonight** folds back at a click elsewhere
+
+## Development
+
+```bash
+npm install
+npm run build        # stamps the version of package.json into dist/ha-baby-monitor-card.js
+npm run check        # builds and checks the bundle (run in CI)
+npm test             # unit tests
+npm run screenshots  # renders the cards in a mock nursery into screenshots/ (and the GIFs, needs ffmpeg)
+```
+
+The source is split into ES modules under `src/shared/` (entry `src/shared/index.js`); `npm run build` assembles them (`scripts/bundle.mjs`) into the single file the Marketplace serves.
+
+`dist/` is not committed: `npm run build` creates it locally, CI builds it on every push, and the release workflow attaches the built files to the release, which is where the Marketplace installs them from.
+
+### Releasing
+
+1. Bump `version` in `package.json`
+2. Add a `## <version>` section at the top of [CHANGELOG.md](https://github.com/juju35/ha-baby-monitor-card/blob/main/CHANGELOG.md)
+3. Push to `main`: the **Release** workflow builds the card, creates the tag and the GitHub release with the changelog section as notes, and attaches `ha-baby-monitor-card.js` and its translation files
+
+## Translations
+
+The card auto-detects the language from your Home Assistant settings. Currently supported:
+
+| Language | Code |
+|---|---|
+| English | `en` |
+| Français | `fr` |
+| Deutsch | `de` |
+| Español | `es` |
+| Српски | `sr` |
+| Srpski (latinica) | `sr-Latn` |
+| Italiano | `it` |
+| Nederlands | `nl` |
+| Português (Portugal) | `pt` |
+| Polski | `pl` |
+| Română | `ro` |
+| Dansk | `da` |
+| Svenska | `sv` |
+| Български | `bg` |
+| Русский | `ru` |
+| Українська | `uk` |
+| Magyar | `hu` |
+| Slovenčina | `sk` |
+| Čeština | `cs` |
+| Slovenščina | `sl` |
+| Latviešu | `lv` |
+| Ελληνικά | `el` |
+
+Contributions for additional languages are welcome!
+
+## License
+
+[MIT](https://github.com/juju35/ha-baby-monitor-card/blob/main/LICENSE)
+
+## Support
+
+If you find this project useful, you can support its development:
+
+<a href="https://buymeacoffee.com/julienstep9"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="50"></a>
