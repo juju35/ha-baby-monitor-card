@@ -139,6 +139,9 @@ const bmPlacePill = (head, row, ground) => {
   }
 };
 
+// How long the alarm's question waits for an answer in fullscreen
+const BM_SIREN_ASK_MS = 6000;
+
 // ── Card ─────────────────────────────────────────────────────────────────────
 class BabyMonitorCard extends RcCard {
   static tag = "baby-monitor-card";
@@ -549,7 +552,8 @@ class BabyMonitorCard extends RcCard {
       const st = this._hass.states[id];
       return [id, st?.state, st?.last_changed, st?.attributes?.brightness, st?.attributes?.options];
     });
-    const video = [this._full, this._pseudo, this._ptzOpen, this._muted, this._visible, this._playerReady];
+    if (!this._full && this._sirenAsk) this._askSiren(false);
+    const video = [this._full, this._pseudo, this._ptzOpen, this._muted, this._visible, this._playerReady, this._sirenAsk];
     if (!this._changed([states, m.status, m.ribbon, m.night, dark, night, this._open, video])) {
       this._updatePlayer(m);
       return;
@@ -703,8 +707,8 @@ class BabyMonitorCard extends RcCard {
     return `<span class="seg" role="radiogroup" title="${rcEsc(this._t("quality"))}" aria-label="${rcEsc(this._t("quality"))}">${opt("hd", hd)}${opt("sd", !hd)}</span>`;
   }
 
-  // The HD / SD switch sits under the title, as in ha-camera-card's header for a single camera: only while the camera
-  // plays (the folded mini card leaves it to its full view, as ha-camera's mini card does).
+  // The HD / SD switch sits under the title, as in ha-camera-card's header for a single camera, in the folded mini card
+  // too: only while the camera plays.
   _headSeg(m) {
     return this._videoShown(m) && this._videoMode(m) !== "none" ? this._qualitySeg(m) : "";
   }
@@ -766,7 +770,40 @@ class BabyMonitorCard extends RcCard {
       ? `<select class="presetsel" data-v="preset" aria-label="${rcEsc(this._t("preset"))}"><option value="" disabled selected>${rcEsc(this._t("preset"))}</option>${presets.map((o) => `<option value="${rcEsc(o)}">${rcEsc(o)}</option>`).join("")}</select>`
       : "";
     const ptzBtn = ptz && !this._full ? btn("ptz", "mdi:arrow-all", this._t("ptz"), ` aria-pressed="${!!this._ptzOpen}"`) : "";
-    return `${left}<div class="vtr">${right}</div>${select}${pad}<div class="vbr">${ptzBtn}</div>`;
+    return `${left}<div class="vtr">${right}</div>${select}${pad}<div class="vbr">${ptzBtn}</div>${this._full ? this._fullButtons(m, !!padOpen) : ""}`;
+  }
+
+  // Fullscreen: the night light, tracking and the alarm in the bottom right corner (above the pan / tilt pad), as
+  // ha-camera-card's corner buttons; the alarm sounds only once confirmed at the top, and stops at once.
+  _fullButtons(m, overPad) {
+    const one = (v, role, icon) => {
+      const st = m.s(role);
+      if (!st) return "";
+      const on = bmIsOn(st);
+      // A siren whose state the camera does not report (unknown) can still be sounded
+      const off = v === "siren" ? st.state === "unavailable" : bmGone(st);
+      const label = v === "siren" ? this._t(on ? "siren_on" : "siren_off") : this._t(`a_${v}`);
+      return `<button class="gl vb fb f-${v}${on ? " on" : ""}${off ? " dis" : ""}" data-v="${v}" aria-pressed="${on}" title="${rcEsc(label)}" aria-label="${rcEsc(label)}"><ha-icon icon="${icon}"></ha-icon></button>`;
+    };
+    const buttons = [one("light", "night_light", "mdi:lightbulb-night"), one("track", "track", "mdi:target-account"), one("siren", "siren", "mdi:alarm-light")].join("");
+    const ask =
+      this._sirenAsk && m.roles.siren
+        ? `<div class="sask" role="alertdialog" aria-label="${rcEsc(this._t("siren_ask"))}"><ha-icon icon="mdi:alarm-light"></ha-icon><span>${rcEsc(this._t("siren_ask"))}</span>` +
+          `<button class="sb yes" data-v="siren_yes">${rcEsc(this._t("siren_yes"))}</button><button class="sb" data-v="siren_no">${rcEsc(this._t("cancel"))}</button></div>`
+        : "";
+    return `${buttons ? `<div class="vfb${overPad ? " op" : ""}">${buttons}</div>` : ""}${ask}`;
+  }
+
+  // The alarm's question, open or closed; it closes by itself after BM_SIREN_ASK_MS.
+  _askSiren(open) {
+    clearTimeout(this._sirenTimer);
+    this._sirenAsk = open;
+    if (open)
+      this._sirenTimer = setTimeout(() => {
+        this._sirenAsk = false;
+        this._sig = null;
+        this._render();
+      }, BM_SIREN_ASK_MS);
   }
 
   _onVideoClick(ev) {
@@ -793,6 +830,16 @@ class BabyMonitorCard extends RcCard {
     else if (v === "full") return this._toggleFull();
     else if (v === "ptz") this._ptzOpen = !this._ptzOpen;
     else if (v === "unprivacy") rcCall(this._hass, "switch", "turn_off", { entity_id: m.roles.privacy });
+    else if (v === "light" || v === "track") {
+      if (!b.classList?.contains("dis")) this._act(v);
+    } else if (v === "siren") {
+      if (b.classList?.contains("dis")) return;
+      if (bmIsOn(m.s("siren"))) rcCall(this._hass, "siren", "turn_off", { entity_id: m.roles.siren });
+      else this._askSiren(true);
+    } else if (v === "siren_yes") {
+      rcCall(this._hass, "siren", "turn_on", { entity_id: m.roles.siren });
+      this._askSiren(false);
+    } else if (v === "siren_no") this._askSiren(false);
     this._sig = null;
     this._render();
   }
@@ -999,6 +1046,27 @@ class BabyMonitorCard extends RcCard {
     .banner:has(.srow > .seg) { --sw: clamp(84px, 100% - 250px, min(200px, 56%)); }
     /* Fullscreen: Live and the HD / SD switch at the bottom left, as ha-camera-card's fullscreen */
     .vid.full .vtl { top: auto; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); align-items: center; }
+    /* The night light, tracking and the alarm: bottom right, above the pan / tilt pad when it shows */
+    .vfb { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 8px; }
+    .vfb.op { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 132px + 12px); }
+    .vfb .fb { width: 40px; height: 40px; }
+    .vfb .fb ha-icon { --mdc-icon-size: 20px; }
+    .vfb .fb:not(.on) { color: rgba(255,255,255,.6); }
+    .vfb .f-light.on { color: #fac775; }
+    .vfb .f-track.on { color: var(--primary-color, #03a9f4); }
+    .vfb .f-siren.on ha-icon { color: #ff5a52; animation: bm-siren .8s ease-in-out infinite; }
+    .vfb .fb.dis { opacity: .45; cursor: default; }
+    @keyframes bm-siren { 50% { opacity: .45; transform: scale(.82); } }
+    @media (prefers-reduced-motion: reduce) { .vfb .f-siren.on ha-icon { animation: none; } }
+    /* The alarm's question, at the top */
+    .sask { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 8px;
+            max-width: calc(100% - 32px); box-sizing: border-box; padding: 6px 6px 6px 12px; border-radius: 20px; background: rgba(14,16,20,.82);
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); color: #fff; font-size: 13px; backdrop-filter: blur(10px); }
+    .sask ha-icon { --mdc-icon-size: 18px; color: #ff5a52; flex: none; }
+    .sask span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sask .sb { all: unset; flex: none; padding: 4px 12px; border-radius: 14px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+    .sask .sb.yes { color: #ff5a52; box-shadow: inset 0 0 0 1px rgba(255,90,82,.6); }
+    .sask .sb:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
     /* …and the preset list goes up to the top left, out of their way (as in ha-camera-card's fullscreen) */
     .vid.full .presetsel { bottom: auto; top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); }
     .gl ha-icon { --mdc-icon-size: 16px; }
@@ -1204,11 +1272,6 @@ const BM_MINI_STYLES = `
 // The banner alone: the title and the status, the climate under it, the nursery, and the sound of the last hour as the
 // floor strip; the zoom button opens the full card in place.
 class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-card", BM_MINI_STYLES) {
-  // Folded, the header keeps the title and its status: HD / SD is in the full view, as on ha-camera's mini card.
-  _headSeg(m) {
-    return this._zoomed ? super._headSeg(m) : "";
-  }
-
   getCardSize() {
     if (this._zoomed) return super.getCardSize();
     return this._items?.s?.("camera") && this._config?.show_video !== false ? 6 : 3;
