@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 - 2026-12-08
+
+### Fixes
+- **HD | SD switch** moved to where ha-camera-card has it: in the header, right of the title, on the title's line (the status pill goes under the title when they do not fit together). The folded mini card leaves it to its full view, as ha-camera's mini card does. In a narrow header the nursery drawing gives up its window so that the title keeps its room.
+
 ## 1.2.0 - 2026-12-08
 
 ### Features
