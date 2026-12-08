@@ -281,17 +281,38 @@ test("offline: grey scene, since when, a panel instead of the video", async () =
   assert.equal(card._still, null);
 });
 
-test("mini card: the banner alone, the sound ribbon as its floor, a zoom to the full card", async () => {
+test("mini card: the banner, the camera's picture with the sound and the night on it, round buttons, a zoom", async () => {
   const card = await make("baby-monitor-mini-card", C840);
   const h = html(card);
   assert.match(h, /<ha-card class="lvl-ok st-calm bn">/);
   assert.match(h, /class="ground rib"/);
   assert.equal((h.match(/background:#e24b4a/g) || []).length, 1);
+  assert.match(h, /<div class="mvid"><img src="\/api\/camera_proxy\/camera\.nursery\?token=x"/);
+  assert.match(h, /<span>Quiet · Last cry 48 min\. ago<\/span>/);
+  assert.match(h, /<span>Cries: 2<\/span>/);
+  for (const k of ["light", "mute", "live"]) assert.match(h, new RegExp(`class="ma[^"]*" data-k="${k}"`), k);
+  assert.match(h, /class="ma on" data-k="light"/, "night light on");
   assert.doesNotMatch(h, /class="tiles"/);
   card._zoomed = true;
   card._sig = null;
   card._render();
   assert.match(html(card), /class="tiles"/);
+});
+
+test("mini card: Live opens the full card with its video fullscreen", async () => {
+  const card = await make("baby-monitor-mini-card", C840);
+  card._act("live");
+  await settle();
+  assert.equal(card._zoomed, true);
+  assert.equal(card._full, true);
+});
+
+test("mini card without a camera: the lines and the buttons under the banner", async () => {
+  const card = await make("baby-monitor-mini-card", { device: "c840", entities: { camera: "" } });
+  const h = html(card);
+  assert.match(h, /class="mbar"/);
+  assert.doesNotMatch(h, /class="mvid"/);
+  assert.doesNotMatch(h, /data-k="live"/);
 });
 
 test("the tiles and detection chips open their entity's details", async () => {

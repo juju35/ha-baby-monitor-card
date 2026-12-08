@@ -24,7 +24,7 @@ A Lovelace card for **baby monitors**: the nursery drawn in the header (the mobi
 | Card | Type | What it shows |
 |---|---|---|
 | [Baby monitor](#screenshots) | `custom:baby-monitor-card` | The nursery, the live video, the climate, the sound of the last hour, the actions, the detections and the night so far. |
-| [Baby monitor mini](#baby-monitor-mini) | `custom:baby-monitor-mini-card` | The status, the climate and the nursery on two lines, the sound of the last hour as its floor, with a zoom to the full card. |
+| [Baby monitor mini](#baby-monitor-mini) | `custom:baby-monitor-mini-card` | The nursery banner with the sound of the last hour as its floor, the camera's picture with the sound and the night on it, quick buttons, and a zoom to the full card. |
 
 | Calm | Crying |
 |---|---|
@@ -43,7 +43,7 @@ A Lovelace card for **baby monitors**: the nursery drawn in the header (the mobi
 - **Tapo C840** (with [ha-tapo](https://github.com/juju35/ha-tapo) 1.4.0+): night light with brightness, crying and motion, microphone mute, privacy, baby tracking, and its detection settings as chips — crying, face cover, sleep, leaving, safe fence
 - **Tonight** (folded): the night strip from `night_start` — asleep, awake, noise, crying — the time asleep, the cries, and Baby Buddy's last feed and diaper change
 - **Entities found by themselves** from the monitor's device (or an area); any of them can be set by hand
-- **Mini card**: two lines and the nursery, the sound of the last hour as its floor strip; its zoom button opens the full card in place
+- **Mini card**: the banner with the sound of the last hour as its floor strip, then the camera's picture edge to edge (refreshed every 10 s), the sound and the night written on it, and round buttons along its foot (night light, lullaby, microphone, **Live** — the full card, its video fullscreen); a red outline while the baby cries; its zoom button opens the full card in place
 - Visual editor for both cards, light and dark themes, 22 languages, no external dependency
 
 ## Supported integrations

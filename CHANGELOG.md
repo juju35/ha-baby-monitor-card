@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 - 2026-12-08
+
+### Features
+- **Mini card, folded**: the camera's picture edge to edge under the banner (refreshed every 10 s, no live session held), the sound (quiet, noise, crying for…, last cry) and the night (time asleep, cries) written on it, and round buttons along its foot — night light, lullaby, microphone, and **Live**, which opens the full card with its video fullscreen. Without a camera, the lines and buttons sit under the banner. A red outline while the baby cries.
+
 ## 1.0.0 - 2026-12-08
 
 ### Features
