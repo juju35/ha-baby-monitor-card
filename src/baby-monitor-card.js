@@ -343,7 +343,7 @@ class BabyMonitorCard extends RcCard {
     const pos = Math.max(0, Math.min(100, ((n - min) / (max - min)) * 100));
     const state = n < lo ? (role === "temperature" ? "too_cold" : "too_dry") : n > hi ? (role === "temperature" ? "too_warm" : "too_humid") : "ideal";
     const lvl = state === "ideal" ? "ok" : "warn";
-    return `<button class="tile t-${tint} v-${lvl}" data-id="${rcEsc(roles(m, role))}">
+    return `<button class="btile t-${tint} v-${lvl}" data-id="${rcEsc(roles(m, role))}">
       <span class="ti"><ha-icon icon="${icon}"></ha-icon></span>
       <span class="tx"><span class="tn">${rcEsc(`${this._num(n)} ${unit}`.trim())}</span>
         <span class="tv">${rcEsc(state === "ideal" ? this._t("v_ideal", { min: this._num(lo), max: this._num(hi) }) : this._t(`v_${state}`))}</span></span>
@@ -353,7 +353,7 @@ class BabyMonitorCard extends RcCard {
   }
 
   _tile(m, role, icon, tint, value, lvl) {
-    return `<button class="tile t-${tint} v-${lvl}" data-id="${rcEsc(roles(m, role))}">
+    return `<button class="btile t-${tint} v-${lvl}" data-id="${rcEsc(roles(m, role))}">
       <span class="ti"><ha-icon icon="${icon}"></ha-icon></span>
       <span class="tx"><span class="tn">${rcEsc(this._t(`t_${role}`))}</span><span class="tv">${rcEsc(value)}</span></span>
       <span class="dot"></span>
@@ -565,12 +565,9 @@ class BabyMonitorCard extends RcCard {
         });
       }
     }
-    for (const b of root.querySelectorAll(".tile[data-id], .ln[data-id], .det[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll(".btile[data-id], .ln[data-id], .det[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
     root.querySelector(".vid img")?.addEventListener("click", () => this._setLive(true));
   }
-
-  // The base card binds its own tiles (tap toggles): these tiles open their entity's details instead (_bindAfter).
-  _bindTile() {}
 
   static styles = `
     ha-card { --c: var(--rc-ok); }
@@ -594,9 +591,9 @@ class BabyMonitorCard extends RcCard {
     .gl ha-icon { --mdc-icon-size: 16px; }
     .gl:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-    .tile { all: unset; position: relative; box-sizing: border-box; min-width: 0; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center;
+    .btile { all: unset; position: relative; box-sizing: border-box; min-width: 0; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center;
             gap: 8px; padding: 8px 9px; border-radius: 10px; background: color-mix(in srgb, var(--t) 7%, var(--secondary-background-color, rgba(127,127,127,.08))); }
-    .tile:focus-visible, .act:focus-visible, .fh:focus-visible, .ln:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .btile:focus-visible, .act:focus-visible, .fh:focus-visible, .ln:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .ti { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--t);
           background: color-mix(in srgb, var(--t) 16%, transparent); }
     .ti ha-icon { --mdc-icon-size: 16px; }
