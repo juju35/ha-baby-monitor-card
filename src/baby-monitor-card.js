@@ -456,7 +456,7 @@ class BabyMonitorCard extends RcCard {
     if (!m.night && !feed && !diaper) return "";
     const n = m.night;
     const summary = n ? [n.asleep != null ? this._t("asleep_for", { d: this._duration(n.asleep) }) : "", this._t("cries", { n: n.cries })].filter(Boolean).join(" · ") : "";
-    const head = `<button class="fh" data-k="tonight" aria-expanded="${!!this._open}"><ha-icon icon="mdi:chevron-${this._open ? "down" : "right"}"></ha-icon><span class="fn">${rcEsc(this._t("tonight"))}</span><span class="fs">${rcEsc(summary)}</span></button>`;
+    const head = `<button class="fh" data-k="tonight" aria-expanded="${!!this._open}"><ha-icon icon="${this._open ? "mdi:chevron-down" : "mdi:chevron-right"}"></ha-icon><span class="fn">${rcEsc(this._t("tonight"))}</span><span class="fs">${rcEsc(summary)}</span></button>`;
     if (!this._open) return `<div class="fold">${head}</div>`;
     const total = Math.max(1, n ? n.now - n.start : 1);
     const strip = n
@@ -611,11 +611,12 @@ class BabyMonitorCard extends RcCard {
     .rb span { flex: 1; border-radius: 3px; }
     .rb .r1 { background: #5dcaa5; } .rb .r2 { background: #ef9f27; } .rb .r3 { background: #e24b4a; }
     .rbx, .nx { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; color: var(--secondary-text-color); }
-    .acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; margin-top: 12px; }
+    .acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 12px; }
     .act { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0;
            border-radius: 10px; box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.25)); font-size: 11px; color: var(--secondary-text-color);
            touch-action: pan-y; user-select: none; -webkit-user-select: none; }
     .act ha-icon { --mdc-icon-size: 18px; }
+    .act span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; box-sizing: border-box; }
     .act.on { color: var(--primary-text-color); }
     .act.on ha-icon { color: #ba7517; }
     .act:hover { background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
