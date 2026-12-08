@@ -474,18 +474,25 @@ class BabyMonitorCard extends RcCard {
     return last && Date.now() - last <= 3600000 ? this._t("last_cry", { t: this._ago(last) }) : this._t("no_cry");
   }
 
+  // The toggles among `keys` the device has, as [key, icon, on].
+  _toggles(m, keys) {
+    const icons = {
+      light: ["night_light", "mdi:lightbulb-night", "mdi:lightbulb-night"],
+      lullaby: ["lullaby", "mdi:music", "mdi:music"],
+      mute: ["mute", "mdi:microphone", "mdi:microphone-off"],
+      track: ["track", "mdi:target-account", "mdi:target-account"],
+      privacy: ["privacy", "mdi:eye", "mdi:eye-off"],
+    };
+    return keys
+      .filter((k) => m.s(icons[k][0]))
+      .map((k) => {
+        const on = bmIsOn(m.s(icons[k][0]));
+        return [k, on ? icons[k][2] : icons[k][1], on];
+      });
+  }
+
   _actions(m) {
-    const acts = [];
-    const light = m.s("night_light");
-    if (light) acts.push(["light", "mdi:lightbulb-night", bmIsOn(light)]);
-    const lull = m.s("lullaby");
-    if (lull) acts.push(["lullaby", "mdi:music", bmIsOn(lull)]);
-    const mute = m.s("mute");
-    if (mute) acts.push(["mute", bmIsOn(mute) ? "mdi:microphone-off" : "mdi:microphone", bmIsOn(mute)]);
-    const track = m.s("track");
-    if (track) acts.push(["track", "mdi:target-account", bmIsOn(track)]);
-    const privacy = m.s("privacy");
-    if (privacy) acts.push(["privacy", bmIsOn(privacy) ? "mdi:eye-off" : "mdi:eye", bmIsOn(privacy)]);
+    const acts = this._toggles(m, ["light", "lullaby", "mute", "track", "privacy"]);
     if (m.s("camera") && !bmGone(m.s("camera"))) acts.push(["live", "mdi:cctv", false]);
     if (!acts.length) return "";
     return `<div class="acts">${acts
@@ -1173,14 +1180,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
   }
 
   _miniActions(m) {
-    const acts = [];
-    const light = m.s("night_light");
-    if (light) acts.push(["light", "mdi:lightbulb-night", bmIsOn(light)]);
-    const lull = m.s("lullaby");
-    if (lull) acts.push(["lullaby", "mdi:music", bmIsOn(lull)]);
-    const mute = m.s("mute");
-    if (mute) acts.push(["mute", bmIsOn(mute) ? "mdi:microphone-off" : "mdi:microphone", bmIsOn(mute)]);
-    const buttons = acts.map(
+    const buttons = this._toggles(m, ["light", "lullaby", "mute"]).map(
       ([k, icon, on]) =>
         `<button class="ma${on ? " on" : ""}" data-k="${k}" aria-pressed="${on}" title="${rcEsc(this._t(`a_${k}`))}" aria-label="${rcEsc(this._t(`a_${k}`))}"><ha-icon icon="${icon}"></ha-icon></button>`,
     );
