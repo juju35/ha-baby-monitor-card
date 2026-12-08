@@ -1123,8 +1123,9 @@ const BM_MINI_STYLES = `
     .mbar .ma { color: var(--secondary-text-color); background: none; box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.3)); }
     .mbar .ma.on { color: #ba7517; }
     .mvid .vph { position: absolute; inset: 0; }
-    /* Crying, face covered, out of the crib: a red outline seen from across the room. */
-    ha-card.bn.lvl-alert { box-shadow: 0 0 0 2px var(--rc-alert), var(--ha-card-box-shadow, none); }
+    /* Crying, face covered, out of the crib: a red outline seen from across the room, drawn inside the card's edge
+       (over its content, never cut by the dashboard's grid). */
+    ha-card.bn.lvl-alert { outline: 2px solid var(--rc-alert); outline-offset: -2px; }
 `;
 // The banner alone: the title and the status, the climate under it, the nursery, and the sound of the last hour as the
 // floor strip; the zoom button opens the full card in place.
