@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 - 2026-12-08
+
+### Features
+- **Fullscreen buttons**: the night light, tracking and the camera's **alarm** (a `siren`, ha-tapo's *Alarm*) in the bottom right corner, above the pan / tilt pad, as ha-camera-card's corner buttons. The alarm sounds only once confirmed at the top of the picture (the question closes by itself after 6 s) and stops at once; red and pulsing while it sounds. New `siren` role.
+
+### Fixes
+- **Tracking in the folded mini card**: a round button next to the microphone toggles the camera's tracking (ha-tapo's *Auto track* on the C840, now that ha-tapo 1.4.1 no longer creates its baby tracking switch), as the full card's Tracking button does; it lights up while on.
+- **HD | SD switch in the folded mini card** too, under the title as in the full card.
+
 ## 1.2.2 - 2026-12-08
 
 ### Fixes
