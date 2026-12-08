@@ -139,6 +139,22 @@ const bmPlacePill = (head, row, ground) => {
   }
 };
 
+// The header's HD / SD switch on the title's line (as on ha-camera-card), whether the pill sits beside the title or
+// under it; centred in the header until it can be measured.
+const bmAlignSeg = (head, row) => {
+  const seg = head?.querySelector(":scope > .seg");
+  const title = row.querySelector(".title");
+  if (!seg || !title?.getBoundingClientRect) return;
+  seg.style.alignSelf = "";
+  seg.style.marginTop = "";
+  const t = title.getBoundingClientRect();
+  const h = head.getBoundingClientRect();
+  const s = seg.getBoundingClientRect();
+  if (!t.height || !s.height) return;
+  seg.style.alignSelf = "flex-start";
+  seg.style.marginTop = `${Math.max(0, t.top + t.height / 2 - h.top - s.height / 2)}px`;
+};
+
 // ── Card ─────────────────────────────────────────────────────────────────────
 class BabyMonitorCard extends RcCard {
   static tag = "baby-monitor-card";
@@ -382,6 +398,7 @@ class BabyMonitorCard extends RcCard {
         <div class="head${nav ? " nav" : ""}"${nav ? ' role="link" tabindex="0"' : ""}>
           <div class="badge"><ha-icon icon="mdi:baby-carriage"></ha-icon></div>
           <div class="tt"><div class="trow"><div class="title">${rcEsc(c.title || this._t("title"))}</div>${chip}</div>${sub}</div>
+          ${this._headSeg(m)}
         </div>
         <svg class="room" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${scene}</svg>
         ${ground}
@@ -397,6 +414,7 @@ class BabyMonitorCard extends RcCard {
     for (const row of this.shadowRoot?.querySelectorAll?.(".trow") || []) {
       const banner = row.closest(".banner");
       bmPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
+      bmAlignSeg(row.closest(".head"), row);
     }
   }
 
@@ -562,6 +580,7 @@ class BabyMonitorCard extends RcCard {
         : `<div class="head${c.navigation_path ? " nav" : ""}"${c.navigation_path ? ' role="link" tabindex="0"' : ""}>
             <div class="badge"><ha-icon icon="mdi:baby-carriage"></ha-icon></div>
             <div class="tt"><div class="trow"><div class="title">${rcEsc(c.title || this._t("title"))}</div><span class="pill"><span class="pt">${rcEsc(this._statusText(m))}</span></span></div>${subHtml}</div>
+            ${this._headSeg(m)}
           </div>`;
     const rest = `${this._tileGrid(m)}${this._ribbon(m)}${this._actions(m)}${this._detections(m)}${this._tonight(m)}`;
     this._layout(m, `lvl-${BM_LEVEL[m.status]} st-${m.status}${dark ? " dk" : ""}`, head, rest);
@@ -703,6 +722,12 @@ class BabyMonitorCard extends RcCard {
     return `<span class="seg" role="radiogroup" title="${rcEsc(this._t("quality"))}" aria-label="${rcEsc(this._t("quality"))}">${opt("hd", hd)}${opt("sd", !hd)}</span>`;
   }
 
+  // The HD / SD switch sits in the header, right of the title, as on ha-camera-card: only while the camera plays (the
+  // folded mini card leaves it to its full view, as ha-camera's mini card does).
+  _headSeg(m) {
+    return this._videoShown(m) && this._videoMode(m) !== "none" ? this._qualitySeg(m) : "";
+  }
+
   _setQuality(m, q) {
     const s = m.s("quality");
     const option = (s?.attributes?.options ?? []).find((o) => String(o).toLowerCase() === q);
@@ -732,7 +757,7 @@ class BabyMonitorCard extends RcCard {
     }
     const motion = bmIsOn(m.s("motion"));
     const left = `<div class="vtl">${mode === "live" ? `<span class="gl live"><span class="rec"></span>${rcEsc(this._t("live"))}</span>` : ""}
-      ${this._qualitySeg(m)}${motion ? `<span class="gl mot"><ha-icon icon="mdi:motion-sensor"></ha-icon>${rcEsc(this._t("v_motion"))}</span>` : ""}</div>`;
+      ${motion ? `<span class="gl mot"><ha-icon icon="mdi:motion-sensor"></ha-icon>${rcEsc(this._t("v_motion"))}</span>` : ""}</div>`;
     const right = [
       mode === "live" ? btn("sound", this._muted !== false ? "mdi:volume-off" : "mdi:volume-high", this._t(this._muted !== false ? "sound_on" : "sound_off")) : "",
       mode === "live" && document.pictureInPictureEnabled ? btn("pip", "mdi:picture-in-picture-bottom-right", this._t("pip")) : "",
@@ -920,6 +945,18 @@ class BabyMonitorCard extends RcCard {
       }
     }
     for (const b of root.querySelectorAll(".btile[data-id], .ln[data-id], .det[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
+    // The header's HD / SD switch: a tap picks the option (not the header's navigation), the arrow keys the other one
+    for (const seg of root.querySelectorAll(".head .seg") || []) {
+      seg.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const q = ev.target.closest?.("[data-quality]")?.dataset.quality;
+        if (q && this._items) this._setQuality(this._items, q);
+      });
+      seg.addEventListener("keydown", (ev) => {
+        ev.stopPropagation();
+        this._qualityKey(ev);
+      });
+    }
   }
 
   static styles = `
@@ -959,6 +996,18 @@ class BabyMonitorCard extends RcCard {
            color: rgba(255,255,255,.8); user-select: none; -webkit-user-select: none; }
     .opt.on { background: #fff; color: #1b1b22; box-shadow: 0 1px 2px rgba(0,0,0,.18); cursor: default; }
     .opt:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+    /* In the header, right of the title (ha-camera-card's place and look): the raised option in the accent colour */
+    .head > .seg { flex: none; align-self: center; margin-left: 4px; backdrop-filter: none;
+                   background: var(--secondary-background-color, rgba(128,128,128,.12)); box-shadow: none; }
+    .head > .seg .opt { color: var(--secondary-text-color); }
+    .head > .seg .opt.on { background: var(--card-background-color, #fff); color: var(--primary-color, #03a9f4); }
+    /* With the switch, a narrow header gives the nursery less room (its window goes first) so the title keeps its own */
+    .banner:has(.head > .seg) { --sw: clamp(84px, 100% - 250px, min(200px, 56%)); }
+    .banner .head > .seg { background: rgba(255,255,255,.6); box-shadow: inset 0 0 0 1px rgba(13,42,69,.1); }
+    .banner .head > .seg .opt { color: var(--bs); }
+    .banner .head > .seg .opt.on { background: #fff; }
+    .banner.night .head > .seg, .st-offline .banner .head > .seg { background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+    .banner.night .head > .seg .opt.on { background: rgba(255,255,255,.92); color: #262262; }
     .gl ha-icon { --mdc-icon-size: 16px; }
     .vb[aria-pressed="true"] { color: #fac775; }
     .gl:focus-visible, .pa:focus-visible, .presetsel:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
@@ -1135,8 +1184,6 @@ const BM_MINI_STYLES = `
     .mvid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
     .mls { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
     .mvid .mls { position: absolute; left: 10px; top: 10px; right: 10px; pointer-events: none; }
-    .mvid.hasq .mls { right: 84px; }
-    .mvid .mq { position: absolute; right: 10px; top: 10px; }
     .gl.ml { padding: 3px 9px; max-width: 100%; background: rgba(15,15,22,.55); }
     .gl.ml span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .gl.ml ha-icon { --mdc-icon-size: 14px; flex: none; }
@@ -1164,6 +1211,11 @@ const BM_MINI_STYLES = `
 // The banner alone: the title and the status, the climate under it, the nursery, and the sound of the last hour as the
 // floor strip; the zoom button opens the full card in place.
 class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-card", BM_MINI_STYLES) {
+  // Folded, the header keeps the title and its status: HD / SD is in the full view, as on ha-camera's mini card.
+  _headSeg(m) {
+    return this._zoomed ? super._headSeg(m) : "";
+  }
+
   getCardSize() {
     if (this._zoomed) return super.getCardSize();
     return this._items?.s?.("camera") && this._config?.show_video !== false ? 6 : 3;
@@ -1190,12 +1242,6 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     this._still = root.querySelector(".mvid img");
     this._bindAfter(root);
     root.querySelector(".mvid img")?.addEventListener("click", () => this._act("live"));
-    const seg = root.querySelector(".mq .seg");
-    seg?.addEventListener("click", (ev) => {
-      const q = ev.target.closest?.("[data-quality]")?.dataset.quality;
-      if (q) this._setQuality(m, q);
-    });
-    seg?.addEventListener("keydown", (ev) => this._qualityKey(ev));
     this._fitPill();
   }
 
@@ -1243,8 +1289,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
       mode === "none" || !pic
         ? `<div class="vph"><ha-icon icon="${m.status === "privacy" ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(m.status === "privacy" ? "privacy_on" : "st_offline"))}</span></div>`
         : `<img src="${rcEsc(pic)}" alt="">`;
-    const seg = mode === "none" ? "" : this._qualitySeg(m);
-    return `<div class="mvid${seg ? " hasq" : ""}">${picture}<div class="mls">${lines}</div>${seg ? `<div class="mq">${seg}</div>` : ""}${acts ? `<div class="mas">${acts}</div>` : ""}</div>`;
+    return `<div class="mvid">${picture}<div class="mls">${lines}</div>${acts ? `<div class="mas">${acts}</div>` : ""}</div>`;
   }
 
   _act(k) {
