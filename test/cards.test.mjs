@@ -248,6 +248,18 @@ test("video: privacy shows a panel with a button to show the camera; offline sho
   assert.deepEqual(json(hass.services.at(-1)), ["switch", "turn_off", { entity_id: "switch.nursery_privacy_mode" }]);
 });
 
+test("fullscreen: the browser's own when it can, else the card's (iPhone), lifting the card's containment", async () => {
+  const card = await make("baby-monitor-card", C840);
+  await card._toggleFull(true);
+  assert.equal(card._full, true);
+  assert.equal(card._pseudo, true, "no Fullscreen API in the sandbox");
+  assert.equal(cls(card), "lvl-ok st-calm pfs");
+  assert.equal(card._skel.vid.className, "vid full pseudo");
+  assert.match(html(card), /class="pad"/, "the pad is always shown in fullscreen");
+  await card._toggleFull(false);
+  assert.equal(cls(card), "lvl-ok st-calm");
+});
+
 test("a lullaby media player plays and pauses", async () => {
   const hass = makeHass();
   hass.states["media_player.nursery_speaker"] = st("media_player.nursery_speaker", "paused");

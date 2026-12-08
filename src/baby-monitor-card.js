@@ -580,7 +580,8 @@ class BabyMonitorCard extends RcCard {
       vid.addEventListener("change", (ev) => this._onPreset(ev));
     }
     const k = this._skel;
-    k.card.className = cls;
+    // Pseudo fullscreen: the card's containment (container queries) and clipping would keep the fixed video inside it.
+    k.card.className = `${cls}${this._pseudo ? " pfs" : ""}`;
     k.top.innerHTML = head;
     k.rest.innerHTML = rest;
     const shown = this._videoShown(m);
@@ -905,6 +906,7 @@ class BabyMonitorCard extends RcCard {
     .vid.full, .vid:fullscreen { aspect-ratio: auto; border-radius: 0; background: #000; cursor: default; }
     .vid.full .vs > img { object-fit: contain; }
     .vid.pseudo { position: fixed; inset: 0; z-index: 9999; margin: 0; }
+    ha-card.pfs { container-type: normal; contain: none; overflow: visible; }
     .vctl { position: absolute; inset: 0; pointer-events: none; }
     .vctl > * { pointer-events: auto; }
     .vtl { position: absolute; left: 8px; top: 8px; display: flex; gap: 6px; pointer-events: none; }
