@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 - 2026-12-08
+
+### Features
+- **HD | SD switch**, as in ha-camera-card: both options shown, the current one raised, on the camera's picture of the full card (always shown, no longer a button hidden until hover) and of the mini card; the arrow keys pick the other option. It drives ha-tapo's *Stream quality* select.
+
+### Fixes
+- **Tracking button on the Tapo C840**: the camera refuses changes to baby tracking (ha-tapo 1.4.1 drops that switch), so the button now drives its auto track.
+
 ## 1.1.0 - 2026-12-08
 
 ### Features

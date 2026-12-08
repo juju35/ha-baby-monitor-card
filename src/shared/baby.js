@@ -24,7 +24,7 @@ const BM_RULES = {
   heart_rate: { domains: ["sensor"], name: /heart|pulse|bpm/ },
   oxygen: { domains: ["sensor"], name: /oxygen|spo2|o2_sat|saturation/ },
   sleep: { domains: ["binary_sensor", "sensor"], name: /sleep|asleep/, not: /detection$|statistic/ },
-  track: { domains: ["switch"], name: /track.*baby|baby.*track/ },
+  track: { domains: ["switch"], name: /track.*baby|baby.*track|auto_track/, prefer: /baby/ },
   // The camera: pan / tilt buttons (Tapo move_*, Reolink and EZVIZ ptz_*, with a stop for continuous moves), preset
   // positions, and the HD / SD stream select (ha-tapo).
   ptz_up: { domains: ["button"], name: /(move|ptz)_up\b/ },

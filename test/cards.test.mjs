@@ -198,12 +198,14 @@ test("video: sound, HD / SD, details; the pan / tilt pad and its presets", async
   const card = await make("baby-monitor-card", C840, hass);
   let h = html(card);
   assert.match(h, /data-v="sound"/);
-  assert.match(h, /data-v="quality"[^>]*>HD</);
+  assert.match(h, /class="opt on" data-v="quality" data-quality="hd" role="radio" aria-checked="true"[^>]*>HD</);
+  assert.match(h, /class="opt" data-v="quality" data-quality="sd"[^>]*>SD</);
   assert.match(h, /data-v="details"/);
   assert.match(h, /data-v="full"/);
   assert.match(h, /data-v="ptz"/);
   assert.doesNotMatch(h, /class="pad"/, "pad folded");
-  clickVideo(card, "quality");
+  clickVideo(card, "quality", { quality: "hd" });
+  clickVideo(card, "quality", { quality: "sd" });
   clickVideo(card, "ptz");
   h = html(card);
   for (const d of ["up", "down", "left", "right"]) assert.match(h, new RegExp(`data-dir="${d}" data-entity="button\\.nursery_move_${d}"`), d);
@@ -287,7 +289,7 @@ test("mini card: the banner, the camera's picture with the sound and the night o
   assert.match(h, /<ha-card class="lvl-ok st-calm bn">/);
   assert.match(h, /class="ground rib"/);
   assert.equal((h.match(/background:#e24b4a/g) || []).length, 1);
-  assert.match(h, /<div class="mvid"><img src="\/api\/camera_proxy\/camera\.nursery\?token=x"/);
+  assert.match(h, /<div class="mvid hasq"><img src="\/api\/camera_proxy\/camera\.nursery\?token=x"/);
   assert.match(h, /<span>Quiet · Last cry 48 min\. ago<\/span>/);
   assert.match(h, /<span>Cries: 2<\/span>/);
   for (const k of ["light", "mute", "live"]) assert.match(h, new RegExp(`class="ma[^"]*" data-k="${k}"`), k);
@@ -297,6 +299,16 @@ test("mini card: the banner, the camera's picture with the sound and the night o
   card._sig = null;
   card._render();
   assert.match(html(card), /class="tiles"/);
+});
+
+test("mini card: the HD / SD switch on the picture", async () => {
+  const hass = makeHass();
+  const card = await make("baby-monitor-mini-card", C840, hass);
+  assert.match(html(card), /<div class="mq"><span class="seg" role="radiogroup"[^>]*><span class="opt on"[^>]*data-quality="hd"/);
+  card._setQuality(card._items, "hd");
+  card._setQuality(card._items, "sd");
+  await settle();
+  assert.deepEqual(json(hass.services), [["select", "select_option", { entity_id: "select.nursery_stream_quality", option: "sd" }]]);
 });
 
 test("mini card: Live opens the full card with its video fullscreen", async () => {
