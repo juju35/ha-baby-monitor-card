@@ -13,8 +13,14 @@
 <p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/icon.svg" alt="Baby Monitor Card" width="120"></p>
 
 <p align="center">
-  <a href="https://github.com/juju35/ha-tapo"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.svg" alt="Tapo" height="28"></a>&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="Home Assistant" height="36">
+  <a href="https://www.tapo.com/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.png" alt="Tapo" height="40"></a>&nbsp;&nbsp;
+  <a href="https://www.philips.com/avent"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/philips_avent.png" alt="Philips Avent" height="40"></a>&nbsp;&nbsp;
+  <a href="https://getcubo.com/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/cuboai.png" alt="CuboAI" height="40"></a>&nbsp;&nbsp;
+  <a href="https://www.harborsleep.com/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/harbor.png" alt="Harbor" height="40"></a>&nbsp;&nbsp;
+  <a href="https://www.hatch.co/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/hatch.png" alt="Hatch" height="40"></a>&nbsp;&nbsp;
+  <a href="https://github.com/babybuddy/babybuddy"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/babybuddy.png" alt="Baby Buddy" height="40"></a>&nbsp;&nbsp;
+  <a href="https://frigate.video/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/frigate.png" alt="Frigate" height="40"></a>&nbsp;&nbsp;
+  <a href="https://ffmpeg.org/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/ffmpeg.png" alt="FFmpeg" height="40"></a>
 </p>
 
 A Lovelace card for **baby monitors**: the nursery drawn in the header (the mobile turns, the night light glows, waves rise when the baby cries), the live video, the room's climate against its ideal range, the sound of the last hour, the night light, the lullaby and the night so far — for any baby monitor integration, and for the **Tapo C840** with [ha-tapo](https://github.com/juju35/ha-tapo).
@@ -52,14 +58,16 @@ The card sorts the entities of the monitor's device into roles by their domain, 
 
 | | Integration | What the cards show |
 |:---:|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.svg" alt="Tapo" height="16"> | [Tapo Cameras (ha-tapo)](https://github.com/juju35/ha-tapo) (Marketplace) | Tapo C840 and other Tapo cameras: video, crying, motion, night light, mute, privacy, tracking, detection settings |
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Philips Avent Baby Monitor](https://github.com/thekoma/aventproxy) (Marketplace) | SCD973 / SCD923: video, temperature, night light, lullabies, sound and motion |
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [CuboAI](https://github.com/niruse/cuboai) (Marketplace) | Alerts, night light, camera status |
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Nanit](https://github.com/indiefan/home_assistant_nanit) (add-on + MQTT) | Video, temperature, humidity |
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Owlet](https://github.com/idomp/owlet) (Marketplace) | Heart rate and oxygen |
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Harbor Sleep](https://www.home-assistant.io/integrations/harbor/) (built in) | Harbor baby monitor |
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Baby Buddy](https://github.com/jcgoette/baby_buddy_homeassistant) (Marketplace) | Last feed and last diaper change |
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" height="16"> | [Frigate](https://github.com/blakeblackshear/frigate-hass-integration), [FFmpeg noise](https://www.home-assistant.io/integrations/ffmpeg_noise/) (built in) | Crying and sound from any camera (Reolink, Tapo C2xx…) |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.png" alt="Tapo" width="20" height="20"> | [Tapo Cameras (ha-tapo)](https://github.com/juju35/ha-tapo) (Marketplace) | Tapo C840 and other Tapo cameras: video, crying, motion, night light, mute, privacy, baby tracking, pan and tilt, presets, HD / SD, detection settings |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/philips_avent.png" alt="Philips Avent" width="20" height="20"> | [Philips Avent Baby Monitor](https://github.com/thekoma/aventproxy) (Marketplace) | SCD973 / SCD923: video, temperature, night light, lullabies, sound and motion |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/cuboai.png" alt="CuboAI" width="20" height="20"> | [CuboAI](https://github.com/niruse/cuboai) (Marketplace) | Alerts, night light, camera status |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" width="20" height="20"> | [Nanit](https://github.com/indiefan/home_assistant_nanit) (add-on + MQTT) | Video, temperature, humidity |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" width="20" height="20"> | [Owlet](https://github.com/idomp/owlet) (Marketplace) | Heart rate and oxygen |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/harbor.png" alt="Harbor" width="20" height="20"> | [Harbor Sleep](https://www.home-assistant.io/integrations/harbor/) (built in) | Harbor baby monitor |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/hatch.png" alt="Hatch" width="20" height="20"> | [Hatch Rest](https://github.com/dahlb/ha_hatch) (Marketplace) | Night light and sound machine, as `night_light` and `lullaby` in `entities` |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/babybuddy.png" alt="Baby Buddy" width="20" height="20"> | [Baby Buddy](https://github.com/jcgoette/baby_buddy_homeassistant) (Marketplace) | Last feed and last diaper change |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/frigate.png" alt="Frigate" width="20" height="20"> | [Frigate](https://github.com/blakeblackshear/frigate-hass-integration) (Marketplace) | Crying (audio detection) and motion from any camera |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/ffmpeg.png" alt="FFmpeg" width="20" height="20"> | [FFmpeg noise](https://www.home-assistant.io/integrations/ffmpeg_noise/) (built in) | Sound from any camera (Reolink, Tapo C2xx…) |
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
