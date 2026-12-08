@@ -343,7 +343,7 @@ class BabyMonitorCard extends RcCard {
     const pos = Math.max(0, Math.min(100, ((n - min) / (max - min)) * 100));
     const state = n < lo ? (role === "temperature" ? "too_cold" : "too_dry") : n > hi ? (role === "temperature" ? "too_warm" : "too_humid") : "ideal";
     const lvl = state === "ideal" ? "ok" : "warn";
-    return `<button class="btile t-${tint} v-${lvl}" data-id="${rcEsc(roles(m, role))}">
+    return `<button class="btile t-${tint} v-${lvl}" data-id="${rcEsc(bmRoleOf(m, role))}">
       <span class="ti"><ha-icon icon="${icon}"></ha-icon></span>
       <span class="tx"><span class="tn">${rcEsc(`${this._num(n)} ${unit}`.trim())}</span>
         <span class="tv">${rcEsc(state === "ideal" ? this._t("v_ideal", { min: this._num(lo), max: this._num(hi) }) : this._t(`v_${state}`))}</span></span>
@@ -353,7 +353,7 @@ class BabyMonitorCard extends RcCard {
   }
 
   _tile(m, role, icon, tint, value, lvl) {
-    return `<button class="btile t-${tint} v-${lvl}" data-id="${rcEsc(roles(m, role))}">
+    return `<button class="btile t-${tint} v-${lvl}" data-id="${rcEsc(bmRoleOf(m, role))}">
       <span class="ti"><ha-icon icon="${icon}"></ha-icon></span>
       <span class="tx"><span class="tn">${rcEsc(this._t(`t_${role}`))}</span><span class="tv">${rcEsc(value)}</span></span>
       <span class="dot"></span>
@@ -505,12 +505,25 @@ class BabyMonitorCard extends RcCard {
     this._mountStream(m);
   }
 
-  // The live stream in the popup: Home Assistant's own player when there is one, else the camera's picture.
+  // The live stream in the popup: Home Assistant's own player when there is one, else the camera's picture. The
+  // player is kept across redraws (each update of the card rewrites its content): moved into the new popup and given
+  // the new state, so that the stream goes on instead of starting again.
   _mountStream(m) {
     const slot = this.shadowRoot.querySelector(".pop .slot");
     const cam = m.s("camera");
-    if (!slot || !cam) return;
-    let el;
+    if (!slot || !cam) {
+      this._stream = null;
+      return;
+    }
+    let el = this._stream?.id === cam.entity_id ? this._stream.el : null;
+    if (el) {
+      if ("stateObj" in el) {
+        el.hass = this._hass;
+        el.stateObj = cam;
+      }
+      slot.appendChild(el);
+      return;
+    }
     if (customElements.get("ha-camera-stream")) {
       el = document.createElement("ha-camera-stream");
       el.hass = this._hass;
@@ -522,6 +535,7 @@ class BabyMonitorCard extends RcCard {
       el.src = cam.attributes?.entity_picture ?? "";
       el.alt = "";
     }
+    this._stream = { id: cam.entity_id, el };
     slot.appendChild(el);
   }
 
@@ -714,7 +728,7 @@ class BabyMonitorCard extends RcCard {
 }
 
 // The entity of a role (the tiles' details).
-const roles = (m, role) => m.roles[role] ?? "";
+const bmRoleOf = (m, role) => m.roles[role] ?? "";
 
 // ── Editor ───────────────────────────────────────────────────────────────────
 const bmSchema = (booleans) => (lang) => [

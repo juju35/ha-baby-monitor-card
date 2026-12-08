@@ -20,6 +20,9 @@ const ON_DEVICE = {
   "select.nursery_baby_sleep_detection": { translation_key: "baby_sleep_detection" },
   "select.nursery_baby_leave_detection": { translation_key: "baby_leave_detection" },
   "select.nursery_safe_fence_detection": { translation_key: "safe_fence_detection" },
+  "binary_sensor.nursery_person": { translation_key: "person" },
+  "binary_sensor.nursery_bark": { translation_key: "bark" },
+  "switch.nursery_privacy_zones": { translation_key: "privacy_zones" },
   "sensor.nursery_temperature": {},
   "sensor.nursery_humidity": {},
 };
@@ -33,6 +36,9 @@ export const makeHass = (overrides = {}) => {
   entities["sensor.baby_last_diaper_change"] = { entity_id: "sensor.baby_last_diaper_change", platform: "babybuddy" };
   entities["light.living_room"] = { entity_id: "light.living_room", device_id: "lamp", platform: "hue" };
   const states = {
+    "binary_sensor.nursery_person": st("binary_sensor.nursery_person", "off", { device_class: "motion" }),
+    "binary_sensor.nursery_bark": st("binary_sensor.nursery_bark", "off", { device_class: "sound" }),
+    "switch.nursery_privacy_zones": st("switch.nursery_privacy_zones", "off"),
     "camera.nursery": st("camera.nursery", "idle", { friendly_name: "Nursery", entity_picture: "/api/camera_proxy/camera.nursery?token=x" }),
     "binary_sensor.nursery_baby_cry": st("binary_sensor.nursery_baby_cry", "off", { device_class: "sound" }),
     "binary_sensor.nursery_motion": st("binary_sensor.nursery_motion", "off", { device_class: "motion" }),

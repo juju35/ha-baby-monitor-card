@@ -10,14 +10,17 @@ const BM_RULES = {
   face_cover: { domains: ["binary_sensor"], name: /face.?cover/ },
   leave: { domains: ["binary_sensor"], name: /baby.?leave|out.?of.?(crib|bed)/ },
   fence: { domains: ["binary_sensor"], name: /fence/ },
-  sound: { domains: ["binary_sensor", "sensor"], classes: ["sound", "sound_pressure"], name: /sound|noise|volume_level|decibel/, not: /cry|detection$/ },
-  motion: { domains: ["binary_sensor"], classes: ["motion", "occupancy", "moving"], name: /motion|movement/, not: /cry/ },
+  // Barking, meowing, glass break and alarm sensors share the sound device class (ha-tapo): not the nursery's sound.
+  sound: { domains: ["binary_sensor", "sensor"], classes: ["sound", "sound_pressure"], name: /sound|noise|volume_level|decibel/, not: /cry|bark|meow|glass|alarm|detection$/ },
+  // Person, pet and vehicle sensors share the motion class: the one named motion first.
+  motion: { domains: ["binary_sensor"], classes: ["motion", "occupancy", "moving"], name: /motion|movement/, not: /cry|vehicle|pet|package/, prefer: /motion/ },
   temperature: { domains: ["sensor"], classes: ["temperature"] },
   humidity: { domains: ["sensor"], classes: ["humidity"] },
   night_light: { domains: ["light"], prefer: /night/, not: /spotlight|floodlight/ },
   lullaby: { domains: ["media_player", "switch", "script"], name: /lullab|music|melod|white.?noise|sound_machine/, any: ["media_player"] },
   mute: { domains: ["switch"], name: /mute/ },
-  privacy: { domains: ["switch"], name: /privacy/ },
+  // Privacy mode, not privacy zones (ha-tapo has both).
+  privacy: { domains: ["switch"], name: /privacy/, not: /zone/ },
   heart_rate: { domains: ["sensor"], name: /heart|pulse|bpm/ },
   oxygen: { domains: ["sensor"], name: /oxygen|spo2|o2_sat|saturation/ },
   sleep: { domains: ["binary_sensor", "sensor"], name: /sleep|asleep/, not: /detection$|statistic/ },

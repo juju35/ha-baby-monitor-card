@@ -60,6 +60,29 @@ test("roles: the Tapo C840's entities found on its device, Baby Buddy anywhere",
   });
 });
 
+test("roles: barking is not the nursery's sound, a person sensor not its motion, privacy zones not privacy mode", () => {
+  const roles = bm.bmRoles(makeHass(), C840);
+  assert.equal(roles.sound, undefined);
+  assert.equal(roles.motion, "binary_sensor.nursery_motion");
+  assert.equal(roles.privacy, "switch.nursery_privacy_mode");
+});
+
+test("live: the player survives the redraws of the card", async () => {
+  const hass = makeHass();
+  const card = await make("baby-monitor-card", C840, hass);
+  const slot = { children: [], appendChild(el) { this.children.push(el); } };
+  card.shadowRoot.querySelector = (s) => (s === ".pop .slot" ? slot : fakeNode());
+  card._act("live");
+  const first = slot.children[0];
+  assert.ok(first);
+  card.hass = { ...hass, states: { ...hass.states, "light.nursery_night_light": st("light.nursery_night_light", "off") } };
+  assert.equal(slot.children.length, 2);
+  assert.equal(slot.children[1], first, "the same element, moved");
+  card.shadowRoot.querySelector = () => null; // the popup is gone
+  card._act("close");
+  assert.equal(card._stream, null);
+});
+
 test("roles: `entities` sets or replaces a role; an area finds the device's entities too", () => {
   const hass = makeHass();
   const roles = bm.bmRoles(hass, { device: "c840", entities: { temperature: "light.living_room", night_light: "" } });
