@@ -152,7 +152,10 @@ test("full card: nursery banner, video, climate tiles, sound ribbon, actions, de
   assert.match(h, /fill="#fac775" opacity="\.18"/, "the night light glows in the scene");
   assert.match(h, /Last cry 48 min\. ago/);
   assert.equal((h.match(/class="r3"/g) || []).length, 1, "one bucket of crying");
-  for (const a of ["light", "mute", "track", "privacy", "live"]) assert.match(h, new RegExp(`data-k="${a}"`), a);
+  for (const a of ["light", "mute", "track", "live"]) assert.match(h, new RegExp(`class="act[^"]*" data-k="${a}"`), a);
+  // Privacy in the header, as ha-camera-card's: a round button, the red live dot while the camera films, not a tile
+  assert.doesNotMatch(h, /class="act[^"]*" data-k="privacy"/);
+  assert.match(h, /<button class="ptg" data-k="privacy" aria-pressed="false" title="Privacy" aria-label="Privacy"><span class="pdot"><\/span><\/button><div class="ground">/);
   assert.match(h, /class="act on" data-k="track"/, "tracking on");
   assert.match(h, /<span class="dn">Sleep<\/span><span class="dv">High<\/span>/);
   assert.match(h, /<span class="dn">Face cover<\/span><span class="dv">On<\/span>/);
@@ -266,6 +269,7 @@ test("video: privacy shows a panel with a button to show the camera; offline sho
   hass.states["switch.nursery_privacy_mode"] = st("switch.nursery_privacy_mode", "on");
   const card = await make("baby-monitor-card", C840, hass);
   assert.match(html(card), /Privacy mode is on/);
+  assert.match(html(card), /<button class="ptg private" data-k="privacy" aria-pressed="true"[^>]*><ha-icon icon="mdi:eye-lock">/, "the header's lock");
   assert.equal(card._still, null);
   clickVideo(card, "unprivacy");
   await settle();
@@ -314,12 +318,13 @@ test("mini card: the banner, the camera's picture with the sound and the night o
   assert.match(h, /<div class="mvid"><img src="\/api\/camera_proxy\/camera\.nursery\?token=x"/);
   assert.match(h, /<span>Quiet · Last cry 48 min\. ago<\/span>/);
   assert.match(h, /<span>Cries: 2<\/span>/);
-  // The full card's buttons, under the picture: same tiles, order and labels, Privacy included
-  assert.match(h, /<\/div><div class="mfoot"><div class="acts">/);
-  const keys = [...h.matchAll(/class="act[^"]*" data-k="(\w+)"/g)].map((x) => x[1]);
+  // The full card's buttons as round smoked-glass buttons in the picture's bottom right corner (as the video's corner
+  // buttons and ha-camera's): same set and order, Privacy included
+  assert.match(h, /<div class="vfb"><button class="gl vb fb f-light on" data-k="light"/);
+  const keys = [...h.matchAll(/class="gl vb fb f-\w+[^"]*" data-k="(\w+)"/g)].map((x) => x[1]);
   assert.deepEqual(keys, ["light", "mute", "track", "privacy", "live"]);
-  assert.match(h, /class="act on" data-k="light"/, "night light on");
-  assert.match(h, /data-k="live"[^>]*><ha-icon icon="mdi:cctv"><\/ha-icon><span>Live<\/span>/);
+  assert.match(h, /data-k="live"[^>]*title="Live"[^>]*><ha-icon icon="mdi:cctv">/);
+  assert.doesNotMatch(h, /class="mfoot"/);
   assert.doesNotMatch(h, /class="tiles"/);
   card._zoomed = true;
   card._sig = null;

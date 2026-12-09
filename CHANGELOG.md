@@ -3,7 +3,9 @@
 ## 1.5.0 - 2026-12-09
 
 ### Features
-- **Mini card, compact view: the full card's buttons**: the round icon buttons over the picture give way to the full card's own tiles, under the picture — the same order, labels and *on* colours, and **Privacy**, which the compact view lacked. The picture is no longer covered.
+- **Mini card, compact view: the full card's buttons, on the picture**: the night light, lullaby, microphone, tracking, **Privacy** (which the compact view lacked) and **Live** as round smoked-glass buttons in the picture's bottom right corner, as the fullscreen corner buttons and ha-camera's mini card — the same set and order as the full card's tiles, the icon in colour when on; tap to toggle, hold for the details.
+- **Privacy in the header**, as in ha-camera-card: a round button at the header's right — the red live dot while the camera films, a green lock while it is hidden; tap to toggle, hold for the details. It leaves the buttons under the video (the compact view keeps it on the picture).
+- **Video edge to edge**: in the full card (and the mini card unfolded), the camera's picture now takes the card's whole width, right under the banner, as in the compact view.
 
 ### Fixes
 - **Mini card, compact view: a tap on the picture goes fullscreen again** (1.4.0 had it open the live player): the video fullscreen with all its controls (pan / tilt, night light, tracking, alarm, HD / SD); out of fullscreen, the card is compact again. **Live** still opens the live player.
