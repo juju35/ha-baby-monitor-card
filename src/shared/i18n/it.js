@@ -122,5 +122,7 @@ export default {
     ed_live: "Video live",
     ed_live_helper: "Disattivato: l'immagine della telecamera, aggiornata ogni 10 s",
     ed_ptz: "Brandeggio (PTZ)",
+    connecting: "Connessione…",
+    retry: "Riprova",
   },
 };

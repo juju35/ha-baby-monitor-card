@@ -49,7 +49,8 @@ A Lovelace card for **baby monitors**: the nursery drawn in the header (the mobi
 - **Tapo C840** (with [ha-tapo](https://github.com/juju35/ha-tapo) 1.4.0+): night light with brightness, crying and motion, microphone mute, privacy, tracking (its auto track: the C840 refuses changes to baby tracking), HD | SD, and its detection settings as chips — crying, face cover, sleep, leaving, safe fence
 - **Tonight** (folded): the night strip from `night_start` — asleep, awake, noise, crying — the time asleep, the cries, and Baby Buddy's last feed and diaper change
 - **Entities found by themselves** from the monitor's device (or an area); any of them can be set by hand
-- **Mini card**: the banner with the sound of the last hour as its floor strip, then the camera's picture edge to edge (refreshed every 10 s), the sound and the night written on it, and round buttons along its foot (night light, lullaby, microphone, tracking, **Live** — the full card, its video fullscreen); a red outline while the baby cries; its zoom button opens the full card in place
+- **Mini card**: the banner with the sound of the last hour as its floor strip, then the camera's picture edge to edge (refreshed every 10 s), the sound and the night written on it, and round buttons along its foot (night light, lullaby, microphone, tracking, **Live**); a red outline while the baby cries; its zoom button opens the full card in place
+- **Live player on demand** (mini card): **Live**, or a tap on the picture, opens the card's own player in a popup at the top of the card — *Connecting…* over the blurred last picture, then **Live** with the time watched, or **Unavailable** with **Retry** when no picture comes within 20 seconds (never retried by itself); sound, fullscreen and details buttons. ✕, Escape, a click outside the card, the card leaving the screen, the page hidden, privacy turned on or the zoom to the full card close it, and its stream stops at once — the same player as ha-camera's mini card. **Live** always plays the live stream, even with `live: false` (which only keeps the full card's video to the camera's picture)
 - Visual editor for both cards, light and dark themes, 22 languages, no external dependency
 
 ## Supported integrations
@@ -129,7 +130,7 @@ ideal_temperature: [19, 21]
 | `show_title` | boolean | `true` | Both: the title |
 | `show_subtitle` | boolean | `true` | Both: the line under the title (climate, crying for, offline since) |
 | `show_video` | boolean | `true` | Both: the video |
-| `live` | boolean | `true` | Both: the live stream (`false`: the camera's picture, refreshed every 10 s) |
+| `live` | boolean | `true` | Both: the live stream in the full card's video (`false`: the camera's picture, refreshed every 10 s); the mini card's **Live** button always plays the live stream |
 | `ptz` | boolean | `true` | Both: the pan / tilt pad and the preset positions |
 | `show_tonight` | boolean | `true` | Both: the night strip in the Tonight section |
 | `illustration` | boolean | `true` | Both: the illustrated nursery (a plain header otherwise) |
@@ -179,10 +180,10 @@ ideal_temperature: [19, 21]
 
 ### Baby monitor mini
 
-| Calm | Crying | Zoomed in |
-|---|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm.png" alt="Mini, calm" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying.png" alt="Mini, crying" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-zoom.png" alt="Mini, zoomed in" width="400"> |
-| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm-dark.png" alt="Mini, calm, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying-dark.png" alt="Mini, crying, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-zoom-dark.png" alt="Mini, zoomed in, dark" width="400"> |
+| Calm | Crying | Zoomed in | Live player |
+|---|---|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm.png" alt="Mini, calm" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying.png" alt="Mini, crying" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-zoom.png" alt="Mini, zoomed in" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-player.png" alt="Mini, its live player open: Live and the time watched, the stream and its buttons" width="320"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm-dark.png" alt="Mini, calm, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying-dark.png" alt="Mini, crying, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-zoom-dark.png" alt="Mini, zoomed in, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-player-dark.png" alt="Mini, its live player open, dark" width="320"> |
 
 ## How it works
 

@@ -1268,7 +1268,59 @@ const BM_MINI_STYLES = `
     /* Crying, face covered, out of the crib: a red outline seen from across the room, drawn inside the card's edge
        (over its content, never cut by the dashboard's grid). */
     ha-card.bn.lvl-alert { outline: 2px solid var(--rc-alert); outline-offset: -2px; }
+    /* The live player on demand: a popup at the top of the card, over the picture (dimmed under it), as ha-camera's
+       mini card. */
+    :host { position: relative; }
+    :host([playing]) ha-card { filter: blur(1.5px); opacity: .5; pointer-events: none; }
+    .pop { position: absolute; left: 8px; right: 8px; top: 8px; z-index: 5; box-sizing: border-box; padding: 8px; border-radius: 12px;
+           background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--primary-text-color);
+           border: 1px solid var(--divider-color, rgba(127,127,127,.25)); box-shadow: 0 8px 28px rgba(0,0,0,.28); }
+    .pop:focus { outline: none; }
+    .phead { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; min-width: 0; }
+    .pname { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pstate { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 2px 10px; border-radius: 999px; font-size: 12px;
+              background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--secondary-text-color); }
+    .pstate ha-icon { --mdc-icon-size: 14px; }
+    .pstate .rec { width: 8px; height: 8px; border-radius: 50%; background: var(--rc-alert, #db4437); animation: bm-rec 1.6s ease-in-out infinite; }
+    @keyframes bm-rec { 50% { opacity: .35; } }
+    .pop.live .pstate { color: var(--rc-alert, #db4437); background: color-mix(in srgb, var(--rc-alert, #db4437) 12%, transparent); }
+    .pop.off .pstate { color: var(--warning-color, #ffa600); background: color-mix(in srgb, var(--warning-color, #ffa600) 14%, transparent); }
+    .pbtn { all: unset; box-sizing: border-box; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; cursor: pointer;
+            background: rgba(14,16,20,.46); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .pbtn ha-icon { --mdc-icon-size: 18px; }
+    .phead .pbtn { color: var(--secondary-text-color); background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .pbtn:focus-visible, .pretry:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+    .pvid { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #0d0f12; }
+    .pvid > .pplay, .pvid > .ppost { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .pvid > .pplay > * { display: block; width: 100%; height: 100%; --video-max-height: 100%; }
+    .pvid > .ppost { object-fit: cover; filter: blur(6px) brightness(.6); transform: scale(1.06); }
+    .pop.live .ppost, .pop.connecting .pplay, .pop.off .pplay { visibility: hidden; }
+    .pover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #fff;
+             font-size: 13px; pointer-events: none; }
+    .pover:empty { display: none; }
+    .pover ha-icon { --mdc-icon-size: 26px; color: #fac775; }
+    .pop.off .pover > span:not(.pretry) { color: #fac775; }
+    .pspin { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: #fff; animation: bm-spin .8s linear infinite; }
+    @keyframes bm-spin { to { transform: rotate(360deg); } }
+    .pretry { all: unset; pointer-events: auto; cursor: pointer; padding: 3px 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); color: #fff !important; }
+    .ptools { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 6px; }
+    .pop:not(.live) .ptools [data-p="sound"], .pop:not(.live) .ptools [data-p="full"] { display: none; }
+    .pvid:fullscreen { border-radius: 0; }
+    @media (prefers-reduced-motion: reduce) { .pstate .rec, .pspin { animation: none; } }
 `;
+// The live player waits this long for its first frame (ms) before saying the camera is unavailable: no retry of its own,
+// so a camera on battery is not woken again and again.
+const BM_CONNECT_MS = 20000;
+
+// m:ss (h:mm:ss past an hour) of the time a stream has been watched
+const bmClock = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(h ? 2 : 1, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+};
+
 // The banner alone: the title and the status, the climate under it, the nursery, and the sound of the last hour as the
 // floor strip; the zoom button opens the full card in place.
 class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-card", BM_MINI_STYLES) {
@@ -1291,14 +1343,22 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const c = this._config;
     const sub = c.show_subtitle !== false ? this._subText(m) : "";
     const banner = this._banner(m, sub ? `<div class="subt">${rcEsc(sub)}</div>` : "", this._ground(m.ribbon));
-    this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
+    const html = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
       <ha-card class="lvl-${BM_LEVEL[m.status]} st-${m.status} bn${dark ? " dk" : ""}">${banner}${this._miniBody(m)}</ha-card>`;
+    // The live player stays where it is (its stream goes on): only the card under it is drawn again
+    if (this._pop?.el.isConnected) {
+      const t = document.createElement("template");
+      t.innerHTML = html;
+      for (const n of [...this.shadowRoot.childNodes]) if (n !== this._pop.el) n.remove();
+      this.shadowRoot.prepend(t.content);
+    } else this.shadowRoot.innerHTML = html;
     const root = this.shadowRoot;
     if (c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
     this._still = root.querySelector(".mvid img");
     this._bindAfter(root);
     root.querySelector(".mvid img")?.addEventListener("click", () => this._act("live"));
     this._fitPill();
+    this._popSync();
   }
 
   // The sound line ("Quiet · Last cry 48 min. ago", "Crying for 3 min") and the night line ("4 h 50 min asleep ·
@@ -1348,13 +1408,216 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     return `<div class="mvid">${picture}<div class="mls">${lines}</div>${acts ? `<div class="mas">${acts}</div>` : ""}</div>`;
   }
 
+  // Live: the card's own player, in a popup at the top of the card (as ha-camera's mini card); the camera's details
+  // when the card shows no video.
   _act(k) {
     if (k !== "live") return super._act(k);
-    // Live: the full card, its video fullscreen (in the same tap, which the browser asks for).
-    this._zoomed = true;
-    this._sig = null;
-    this._render();
-    super._act(k);
+    if (this._videoMode(this._items) === "none") return super._act(k);
+    this._openPlayer();
+  }
+
+  connectedCallback() {
+    super.connectedCallback?.();
+    // A click outside the card, Escape: the live player closes (its stream stops)
+    this._popOut ??= watchOutside(this, (ev) => {
+      if (rcOutside(this, ev)) this._closePlayer();
+    });
+    this._popOut.on();
+    this._popKey ??= (ev) => {
+      if (ev.key === "Escape" && this._pop) this._closePlayer(true);
+    };
+    window.addEventListener("keydown", this._popKey);
+  }
+
+  disconnectedCallback() {
+    this._popOut?.off();
+    window.removeEventListener("keydown", this._popKey);
+    this._closePlayer();
+    super.disconnectedCallback?.();
+  }
+
+  // Zoomed in to the full card: the live player closes (the full card has its own video)
+  _draw(items) {
+    if (this._zoomed) this._closePlayer();
+    super._draw(items);
+  }
+
+  // Off screen or the page hidden: the live player closes, its stream stops
+  _setVisible() {
+    super._setVisible();
+    this._popSync();
+  }
+
+  _openPlayer() {
+    const cam = this._items?.s?.("camera");
+    if (!cam) return;
+    this._closePlayer();
+    const name = this._config.title || cam.attributes?.friendly_name || this._t("title");
+    const btn = (p, icon, label) =>
+      `<button class="pbtn" data-p="${p}" title="${rcEsc(label)}" aria-label="${rcEsc(label)}"><ha-icon icon="${icon}"></ha-icon></button>`;
+    const post = this.shadowRoot.querySelector(".mvid img")?.getAttribute("src");
+    const el = document.createElement("div");
+    el.className = "pop";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", name);
+    el.tabIndex = -1;
+    el.innerHTML =
+      `<div class="phead"><span class="pname">${rcEsc(name)}</span><span class="pstate"></span>${btn("close", "mdi:close", this._t("close"))}</div>` +
+      `<div class="pvid">${post ? `<img class="ppost" alt="" src="${rcEsc(post)}">` : ""}<div class="pplay"></div><div class="pover"></div>` +
+      `<div class="ptools">${btn("sound", "mdi:volume-off", this._t("sound_on"))}` +
+      `${document.fullscreenEnabled ? btn("full", "mdi:fullscreen", this._t("fullscreen")) : ""}` +
+      `${btn("details", "mdi:information-outline", this._t("details"))}</div></div>`;
+    el.addEventListener("click", (ev) => this._popClick(ev));
+    // The player's first frame (a load event coming up from it; not the blurred picture behind it)
+    el.addEventListener("load", (ev) => ev.target !== el.querySelector(".ppost") && this._popLive(), true);
+    this.shadowRoot.appendChild(el);
+    this._pop = { el, entity: cam.entity_id, player: null, state: "", since: 0, muted: true, wait: null, tick: null, look: null, resize: null };
+    this.setAttribute("playing", "");
+    this._popConnect();
+    // The card grows to hold the popup, and follows its height when the card's width changes
+    this._popFit();
+    if (typeof ResizeObserver === "function") {
+      this._pop.resize = new ResizeObserver(() => this._popFit());
+      this._pop.resize.observe(el);
+    }
+    el.focus({ preventScroll: true });
+  }
+
+  // (Again) asks the camera for its stream: Connecting… until its first frame, Unavailable past BM_CONNECT_MS
+  _popConnect() {
+    const pop = this._pop;
+    if (!pop) return;
+    this._popStop();
+    const cam = this._hass?.states[pop.entity];
+    if (!cam || bmGone(cam)) {
+      this._popState("off");
+      return;
+    }
+    this._popState("connecting");
+    pop.wait = setTimeout(() => this._popOff(), BM_CONNECT_MS);
+    // Not every player says when its first frame is in (an MJPEG picture never does): a frame seen is Live too
+    pop.look = setInterval(() => {
+      const video = pop.player && bmFindMedia(pop.player, "video");
+      const img = pop.player && bmFindMedia(pop.player, "img");
+      if ((video && video.readyState >= 2) || (img?.complete && img.naturalWidth > 0)) this._popLive();
+    }, 500);
+    const start = () => {
+      if (this._pop !== pop || pop.state !== "connecting") return;
+      const player = document.createElement("ha-camera-stream");
+      player.hass = this._hass;
+      player.stateObj = this._hass.states[pop.entity];
+      player.muted = pop.muted;
+      player.controls = false;
+      pop.player = player;
+      pop.el.querySelector(".pplay").appendChild(player);
+    };
+    if (customElements.get("ha-camera-stream")) start();
+    else bmLoadStream(pop.entity).then(start, () => this._popOff());
+  }
+
+  _popLive() {
+    const pop = this._pop;
+    if (!pop || pop.state !== "connecting") return;
+    clearTimeout(pop.wait);
+    clearInterval(pop.look);
+    pop.since = Date.now();
+    pop.tick = setInterval(() => this._popState("live"), 1000);
+    this._popState("live");
+  }
+
+  // Unavailable: the stream stops, the last picture stays behind, and Retry asks again
+  _popOff() {
+    if (!this._pop) return;
+    this._popStop();
+    this._popState("off");
+  }
+
+  // The stream and the timers stop (the player leaves the page: Home Assistant closes its session)
+  _popStop() {
+    const pop = this._pop;
+    clearTimeout(pop.wait);
+    clearInterval(pop.tick);
+    clearInterval(pop.look);
+    pop.player?.remove();
+    pop.player = null;
+  }
+
+  _popState(state) {
+    const pop = this._pop;
+    const changed = state !== pop.state;
+    pop.state = state;
+    pop.el.className = `pop ${state}`;
+    const label = state === "live" ? `${this._t("live")} · ${bmClock(Date.now() - pop.since)}` : this._t(state === "connecting" ? "connecting" : "unavailable");
+    const icon = state === "live" ? '<span class="rec"></span>' : state === "off" ? '<ha-icon icon="mdi:lan-disconnect"></ha-icon>' : "";
+    const html = `${icon}<span>${rcEsc(label)}</span>`;
+    const pill = pop.el.querySelector(".pstate");
+    if (pill._html !== html) {
+      pill._html = html;
+      pill.innerHTML = html;
+    }
+    if (!changed) return;
+    pop.el.setAttribute("aria-busy", String(state === "connecting"));
+    pop.el.querySelector(".pover").innerHTML =
+      state === "connecting"
+        ? `<span class="pspin"></span><span>${rcEsc(this._t("connecting"))}</span>`
+        : state === "off"
+          ? `<ha-icon icon="mdi:lan-disconnect"></ha-icon><span>${rcEsc(this._t("unavailable"))}</span><button class="pretry" data-p="retry">${rcEsc(this._t("retry"))}</button>`
+          : "";
+  }
+
+  _popFit() {
+    this.style.minHeight = this._pop ? `${this._pop.el.offsetHeight + 16}px` : "";
+  }
+
+  // `restore`: closed from the popup itself (✕, Escape), the focus goes back to the Live button
+  _closePlayer(restore = false) {
+    if (!this._pop) return;
+    this._popStop();
+    this._pop.resize?.disconnect();
+    const el = this._pop.el;
+    this._pop = null;
+    if (document.fullscreenElement && el.contains(document.fullscreenElement)) document.exitFullscreen?.().catch(() => {});
+    el.remove();
+    this.removeAttribute("playing");
+    this._popFit();
+    if (restore) this.shadowRoot.querySelector('[data-k="live"]')?.focus({ preventScroll: true });
+  }
+
+  _popClick(ev) {
+    ev.stopPropagation();
+    const b = ev.composedPath().find((n) => n.dataset?.p);
+    const pop = this._pop;
+    if (!b || !pop) return;
+    const p = b.dataset.p;
+    if (p === "close") this._closePlayer(true);
+    else if (p === "retry") this._popConnect();
+    else if (p === "details") rcMoreInfo(this, pop.entity);
+    else if (p === "sound") {
+      pop.muted = !pop.muted;
+      if (pop.player) pop.player.muted = pop.muted;
+      b.firstElementChild.setAttribute("icon", pop.muted ? "mdi:volume-off" : "mdi:volume-high");
+      const label = this._t(pop.muted ? "sound_on" : "sound_off");
+      b.title = label;
+      b.setAttribute("aria-label", label);
+    } else if (p === "full") {
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      else pop.el.querySelector(".pvid").requestFullscreen?.().catch(() => {});
+    }
+  }
+
+  // Each update: off screen, the page hidden, zoomed in, or privacy turned on (the camera's privacy switch): closed,
+  // its stream stopped. The camera gone while watched: Unavailable.
+  _popSync() {
+    const pop = this._pop;
+    if (!pop) return;
+    // (The privacy switch itself, not the status: crying outranks privacy in the status, the camera is private all the same)
+    if (this._visible === false || this._zoomed || !this.isConnected || bmIsOn(this._items?.s?.("privacy"))) {
+      this._closePlayer();
+      return;
+    }
+    const cam = this._hass?.states[pop.entity];
+    if (pop.state !== "off" && (!cam || bmGone(cam))) this._popOff();
+    else if (pop.player) pop.player.hass = this._hass;
   }
 }
 

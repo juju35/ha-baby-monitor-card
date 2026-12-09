@@ -122,5 +122,7 @@ export default {
     ed_live: "Tiešraides video",
     ed_live_helper: "Izslēgts: kameras attēls, atsvaidzināts ik pēc 10 s",
     ed_ptz: "Pagriešana un noliekšana",
+    connecting: "Savienojas…",
+    retry: "Mēģināt vēlreiz",
   },
 };

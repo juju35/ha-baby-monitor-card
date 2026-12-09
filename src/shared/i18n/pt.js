@@ -122,5 +122,7 @@ export default {
     ed_live: "Vídeo em direto",
     ed_live_helper: "Desligado: a imagem da câmara, atualizada a cada 10 s",
     ed_ptz: "Orientação (PTZ)",
+    connecting: "A ligar…",
+    retry: "Tentar novamente",
   },
 };

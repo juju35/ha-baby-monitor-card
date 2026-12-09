@@ -1,7 +1,7 @@
 // Renders the baby monitor cards in the mock nursery and saves the README screenshots.
 // Usage: npm install && npm run build && node scripts/screenshots/baby.mjs
 // Captures (each with its -dark twin): bm-calm, bm-crying, bm-noise, bm-offline, bm-tonight, bm-ptz, bm-narrow, bm-mini-calm,
-// bm-mini-zoom, bm-mini-crying.
+// bm-mini-zoom, bm-mini-crying, bm-mini-player.
 import { pair, shoot } from "./harness.mjs";
 import { pageScript, setup } from "./mock.mjs";
 
@@ -15,3 +15,17 @@ await shoot({ prefix: "bm", tag: "baby-monitor-card", shots: still("ptz", { scen
 await shoot({ prefix: "bm", tag: "baby-monitor-card", shots: still("narrow", { scene: "calm", width: 300 }), setup, ws: pageScript("calm") });
 await shoot({ prefix: "bm-mini", tag: "baby-monitor-mini-card", shots: [...still("calm", { scene: "calm" }), ...still("zoom", { scene: "calm", open: ".zoom" })], setup, ws: pageScript("calm") });
 await shoot({ prefix: "bm-mini", tag: "baby-monitor-mini-card", shots: still("crying", { scene: "crying" }), setup, ws: pageScript("crying") });
+// The mini card's live player, open: a stand-in for Home Assistant's player shows the camera's picture, says its first
+// frame is in, and holds the clock at 0:00 (so the capture never changes with the time it takes).
+const PLAYER = `customElements.get("ha-camera-stream") || customElements.define("ha-camera-stream", class extends HTMLElement {
+  get stateObj() { return this._s; }
+  set stateObj(s) {
+    this._s = s;
+    this.style.background = 'url("' + s.attributes.entity_picture + '") center / cover';
+    setTimeout(() => {
+      this.dispatchEvent(new Event("load", { bubbles: true, composed: true }));
+      clearInterval(this.getRootNode().host?._pop?.tick);
+    });
+  }
+});`;
+await shoot({ prefix: "bm-mini", tag: "baby-monitor-mini-card", shots: still("player", { scene: "calm", open: '[data-k="live"]' }), setup, ws: `${pageScript("calm")}\n${PLAYER}` });

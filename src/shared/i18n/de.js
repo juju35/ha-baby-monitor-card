@@ -122,5 +122,7 @@ export default {
     ed_live: "Live-Video",
     ed_live_helper: "Aus: das Kamerabild, alle 10 s aktualisiert",
     ed_ptz: "Schwenken und Neigen",
+    connecting: "Verbindung…",
+    retry: "Erneut versuchen",
   },
 };

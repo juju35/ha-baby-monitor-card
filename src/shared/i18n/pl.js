@@ -122,5 +122,7 @@ export default {
     ed_live: "Wideo na żywo",
     ed_live_helper: "Wyłączone: obraz z kamery odświeżany co 10 s",
     ed_ptz: "Obrót i pochylenie",
+    connecting: "Łączenie…",
+    retry: "Ponów",
   },
 };

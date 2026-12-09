@@ -1,0 +1,149 @@
+// The mini card's live player in Chromium (needs `npm run build`; skipped without Chromium): Live opens it at the top of
+// the card — Connecting…, then Live with its clock, or Unavailable with Retry when no frame comes — and its stream
+// stops when it closes (✕, Escape, a click outside, the page hidden, the full card).
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { after, test } from "node:test";
+
+let harness;
+let mock;
+try {
+  harness = await import("../scripts/screenshots/harness.mjs");
+  mock = await import("../scripts/screenshots/mock.mjs");
+} catch {}
+const built = existsSync(new URL("../dist/ha-baby-monitor-card.js", import.meta.url));
+const browser = built ? await harness?.launch().catch(() => null) : null;
+after(() => browser?.close());
+const skip = !browser && "no Chromium or no build";
+
+// A stand-in for Home Assistant's player: it says nothing by itself; the test fires its first frame.
+const STUB = `customElements.get("ha-camera-stream") || customElements.define("ha-camera-stream", class extends HTMLElement {
+  connectedCallback() { window.__players = (window.__players || 0) + 1; }
+  disconnectedCallback() { window.__players--; }
+});`;
+
+const mount = async () => {
+  const page = await harness.openServedPage(browser, { theme: "light", width: 380, script: mock.pageScript("calm") });
+  const { hass, config } = mock.setup({ scene: "calm", theme: "light", config: { animations: false } });
+  await page.evaluate(
+    async ({ hass, config, stub }) => {
+      new Function(stub)();
+      const root = document.getElementById("root");
+      root.innerHTML = "";
+      const el = document.createElement("baby-monitor-mini-card");
+      el.setConfig({ type: "custom:baby-monitor-mini-card", ...config });
+      el.hass = { ...hass, language: "en", locale: { language: "en" }, themes: { darkMode: false }, callService: async () => {}, callWS: window.__ws };
+      root.appendChild(el);
+      window.el = el;
+      window.$ = (s) => el.shadowRoot.querySelector(s);
+      window.frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));
+      await window.frames();
+    },
+    { hass, config, stub: STUB },
+  );
+  return page;
+};
+
+test("mini card live player: Connecting, then Live with its clock; the stream stops when closed", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    $('[data-k="live"]').click();
+    await frames();
+    const connecting = { cls: $(".pop").className, state: $(".pstate").textContent, players: window.__players, playing: el.hasAttribute("playing") };
+    $(".pop ha-camera-stream").dispatchEvent(new Event("load", { bubbles: true, composed: true }));
+    const live = { cls: $(".pop").className, state: $(".pstate").textContent, over: $(".pover").textContent };
+    // A state update draws the card again: the player stays, its stream goes on
+    el.hass = { ...el._hass, states: { ...el._hass.states } };
+    el._sig = null;
+    el._render();
+    await frames();
+    const kept = !!$(".pop ha-camera-stream") && window.__players === 1;
+    $('.pop [data-p="close"]').click();
+    return { connecting, live, kept, gone: !$(".pop"), players: window.__players, playing: el.hasAttribute("playing") };
+  });
+  await page.close();
+  assert.deepEqual(r.connecting, { cls: "pop connecting", state: "Connecting…", players: 1, playing: true });
+  assert.deepEqual(r.live, { cls: "pop live", state: "Live · 0:00", over: "" });
+  assert.equal(r.kept, true);
+  assert.deepEqual({ gone: r.gone, players: r.players, playing: r.playing }, { gone: true, players: 0, playing: false });
+});
+
+test("mini card live player: Unavailable when no frame comes, Retry asks again; a frame seen is Live (MJPEG)", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    $('[data-k="live"]').click();
+    await frames();
+    el._popOff();
+    const off = { cls: $(".pop").className, state: $(".pstate").textContent, players: window.__players, retry: !!$(".pretry") };
+    $(".pretry").click();
+    await frames();
+    const again = { cls: $(".pop").className, players: window.__players };
+    const img = new Image();
+    img.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    await img.decode().catch(() => {});
+    $(".pop ha-camera-stream").appendChild(img);
+    await new Promise((res) => setTimeout(res, 700));
+    return { off, again, seen: $(".pop").className };
+  });
+  await page.close();
+  assert.deepEqual(r.off, { cls: "pop off", state: "Unavailable", players: 0, retry: true });
+  assert.deepEqual(r.again, { cls: "pop connecting", players: 1 });
+  assert.equal(r.seen, "pop live");
+});
+
+test("mini card live player: closed at once when privacy is turned on; ✕ gives the focus back; follows the width", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    $('[data-k="live"]').click();
+    await frames();
+    $('.pop [data-p="close"]').click();
+    const focus = el.shadowRoot.activeElement?.dataset.k;
+    $('[data-k="live"]').click();
+    await frames();
+    const h1 = parseFloat(el.style.minHeight);
+    el.style.display = "block";
+    el.style.width = "300px";
+    await frames();
+    const h2 = parseFloat(el.style.minHeight);
+    const follows = h2 < h1 && Math.abs(h2 - ($(".pop").offsetHeight + 16)) < 1;
+    el.style.width = "";
+    const privacy = Object.keys(el._hass.states).find((id) => id.startsWith("switch.") && id.includes("privacy"));
+    el.hass = { ...el._hass, states: { ...el._hass.states, [privacy]: { ...el._hass.states[privacy], state: "on" } } };
+    await frames();
+    return { focus, follows, privacy: !!privacy, closed: !$(".pop"), players: window.__players };
+  });
+  await page.close();
+  assert.deepEqual(r, { focus: "live", follows: true, privacy: true, closed: true, players: 0 });
+});
+
+test("mini card live player: closed by Escape, a click outside, the page hidden and the full card", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    const open = async () => {
+      $('[data-k="live"]').click();
+      await frames();
+    };
+    await open();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    const escaped = !$(".pop");
+    await open();
+    $(".pop").click();
+    const inside = !!$(".pop");
+    document.body.click();
+    const outside = !$(".pop");
+    await open();
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    const hidden = !$(".pop");
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await frames();
+    await open();
+    $(".zoom").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+    await frames();
+    // (the full card then plays its own video)
+    return { escape: escaped, inside, outside, hidden, zoomed: !$(".pop") && !el._pop && el._zoomed };
+  });
+  await page.close();
+  assert.deepEqual(r, { escape: true, inside: true, outside: true, hidden: true, zoomed: true });
+});

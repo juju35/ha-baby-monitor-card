@@ -366,14 +366,6 @@ test("fullscreen: night light, tracking and the alarm bottom right; the alarm so
   ]);
 });
 
-test("mini card: Live opens the full card with its video fullscreen", async () => {
-  const card = await make("baby-monitor-mini-card", C840);
-  card._act("live");
-  await settle();
-  assert.equal(card._zoomed, true);
-  assert.equal(card._full, true);
-});
-
 test("mini card without a camera: the lines and the buttons under the banner", async () => {
   const card = await make("baby-monitor-mini-card", { device: "c840", entities: { camera: "" } });
   const h = html(card);

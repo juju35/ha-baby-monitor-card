@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 - 2026-12-09
+
+### Features
+- **Mini card: live player on demand**: **Live**, or a tap on the picture, now opens the card's own player in a popup at the top of the card instead of the full card in fullscreen — the same player as ha-camera's mini card. It says what it is doing: *Connecting…* over the blurred last picture, **Live** with the time watched, **Unavailable** with **Retry** when no picture comes within 20 seconds (no retry of its own, so a camera on battery is not woken again and again). Sound, fullscreen and details buttons; ✕, Escape, a click outside the card, the card leaving the screen, the page hidden or the zoom to the full card close it, and its stream stops at once. The player stays in place, its stream going on, while the card under it is drawn again; turning privacy on closes it at once; closing it gives the focus back to **Live**. **Live** now always plays the live stream, even with `live: false`, which only keeps the full card's video to the camera's picture.
+
 ## 1.3.0 - 2026-12-08
 
 ### Features
