@@ -1424,7 +1424,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     });
     this._popOut.on();
     this._popKey ??= (ev) => {
-      if (ev.key === "Escape" && this._pop) this._closePlayer();
+      if (ev.key === "Escape" && this._pop) this._closePlayer(true);
     };
     window.addEventListener("keydown", this._popKey);
   }
@@ -1471,10 +1471,15 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     // The player's first frame (a load event coming up from it; not the blurred picture behind it)
     el.addEventListener("load", (ev) => ev.target !== el.querySelector(".ppost") && this._popLive(), true);
     this.shadowRoot.appendChild(el);
-    this._pop = { el, entity: cam.entity_id, player: null, state: "", since: 0, muted: true, wait: null, tick: null, look: null };
+    this._pop = { el, entity: cam.entity_id, player: null, state: "", since: 0, muted: true, wait: null, tick: null, look: null, resize: null };
     this.setAttribute("playing", "");
     this._popConnect();
+    // The card grows to hold the popup, and follows its height when the card's width changes
     this._popFit();
+    if (typeof ResizeObserver === "function") {
+      this._pop.resize = new ResizeObserver(() => this._popFit());
+      this._pop.resize.observe(el);
+    }
     el.focus({ preventScroll: true });
   }
 
@@ -1564,15 +1569,18 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     this.style.minHeight = this._pop ? `${this._pop.el.offsetHeight + 16}px` : "";
   }
 
-  _closePlayer() {
+  // `restore`: closed from the popup itself (✕, Escape), the focus goes back to the Live button
+  _closePlayer(restore = false) {
     if (!this._pop) return;
     this._popStop();
+    this._pop.resize?.disconnect();
     const el = this._pop.el;
     this._pop = null;
     if (document.fullscreenElement && el.contains(document.fullscreenElement)) document.exitFullscreen?.().catch(() => {});
     el.remove();
     this.removeAttribute("playing");
     this._popFit();
+    if (restore) this.shadowRoot.querySelector('[data-k="live"]')?.focus({ preventScroll: true });
   }
 
   _popClick(ev) {
@@ -1581,7 +1589,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const pop = this._pop;
     if (!b || !pop) return;
     const p = b.dataset.p;
-    if (p === "close") this._closePlayer();
+    if (p === "close") this._closePlayer(true);
     else if (p === "retry") this._popConnect();
     else if (p === "details") rcMoreInfo(this, pop.entity);
     else if (p === "sound") {
@@ -1597,11 +1605,13 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     }
   }
 
-  // Each update: the camera gone while watched (Unavailable); off screen, the page hidden or zoomed in: closed
+  // Each update: off screen, the page hidden, zoomed in, or privacy turned on (the camera's privacy switch): closed,
+  // its stream stopped. The camera gone while watched: Unavailable.
   _popSync() {
     const pop = this._pop;
     if (!pop) return;
-    if (this._visible === false || this._zoomed || !this.isConnected) {
+    // (The privacy switch itself, not the status: crying outranks privacy in the status, the camera is private all the same)
+    if (this._visible === false || this._zoomed || !this.isConnected || bmIsOn(this._items?.s?.("privacy"))) {
       this._closePlayer();
       return;
     }

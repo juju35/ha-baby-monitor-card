@@ -91,6 +91,31 @@ test("mini card live player: Unavailable when no frame comes, Retry asks again; 
   assert.equal(r.seen, "pop live");
 });
 
+test("mini card live player: closed at once when privacy is turned on; ✕ gives the focus back; follows the width", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    $('[data-k="live"]').click();
+    await frames();
+    $('.pop [data-p="close"]').click();
+    const focus = el.shadowRoot.activeElement?.dataset.k;
+    $('[data-k="live"]').click();
+    await frames();
+    const h1 = parseFloat(el.style.minHeight);
+    el.style.display = "block";
+    el.style.width = "300px";
+    await frames();
+    const h2 = parseFloat(el.style.minHeight);
+    const follows = h2 < h1 && Math.abs(h2 - ($(".pop").offsetHeight + 16)) < 1;
+    el.style.width = "";
+    const privacy = Object.keys(el._hass.states).find((id) => id.startsWith("switch.") && id.includes("privacy"));
+    el.hass = { ...el._hass, states: { ...el._hass.states, [privacy]: { ...el._hass.states[privacy], state: "on" } } };
+    await frames();
+    return { focus, follows, privacy: !!privacy, closed: !$(".pop"), players: window.__players };
+  });
+  await page.close();
+  assert.deepEqual(r, { focus: "live", follows: true, privacy: true, closed: true, players: 0 });
+});
+
 test("mini card live player: closed by Escape, a click outside, the page hidden and the full card", { skip }, async () => {
   const page = await mount();
   const r = await page.evaluate(async () => {
