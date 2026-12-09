@@ -122,5 +122,7 @@ export default {
     ed_live: "Video live",
     ed_live_helper: "Oprit: imaginea camerei, reîmprospătată la 10 s",
     ed_ptz: "Rotire și înclinare",
+    connecting: "Se conectează…",
+    retry: "Reîncearcă",
   },
 };

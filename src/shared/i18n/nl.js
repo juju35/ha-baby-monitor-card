@@ -122,5 +122,7 @@ export default {
     ed_live: "Live video",
     ed_live_helper: "Uit: het camerabeeld, elke 10 s ververst",
     ed_ptz: "Draaien en kantelen",
+    connecting: "Verbinden…",
+    retry: "Opnieuw",
   },
 };

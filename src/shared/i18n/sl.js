@@ -122,5 +122,7 @@ export default {
     ed_live: "Video v živo",
     ed_live_helper: "Izklopljeno: slika kamere, osvežena vsakih 10 s",
     ed_ptz: "Obračanje in nagibanje",
+    connecting: "Povezovanje…",
+    retry: "Poskusi znova",
   },
 };

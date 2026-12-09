@@ -122,5 +122,7 @@ export default {
     ed_live: "Live video",
     ed_live_helper: "Off: the camera's picture, refreshed every 10 s",
     ed_ptz: "Pan and tilt",
+    connecting: "Connecting…",
+    retry: "Retry",
   },
 };

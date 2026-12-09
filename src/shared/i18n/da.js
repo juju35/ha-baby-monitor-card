@@ -122,5 +122,7 @@ export default {
     ed_live: "Live-video",
     ed_live_helper: "Fra: kamerabilledet, opdateret hvert 10. s",
     ed_ptz: "Panorering og vipning",
+    connecting: "Forbinder…",
+    retry: "Prøv igen",
   },
 };

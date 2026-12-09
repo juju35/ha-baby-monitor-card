@@ -122,5 +122,7 @@ export default {
     ed_live: "Livevideo",
     ed_live_helper: "Av: kamerabilden, uppdateras var 10:e s",
     ed_ptz: "Panorera och luta",
+    connecting: "Ansluter…",
+    retry: "Försök igen",
   },
 };

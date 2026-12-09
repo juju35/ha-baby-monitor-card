@@ -122,5 +122,7 @@ export default {
     ed_live: "Élő videó",
     ed_live_helper: "Ki: a kamera képe, 10 másodpercenként frissítve",
     ed_ptz: "Forgatás és döntés",
+    connecting: "Csatlakozás…",
+    retry: "Újra",
   },
 };

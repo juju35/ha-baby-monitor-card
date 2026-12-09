@@ -122,5 +122,7 @@ export default {
     ed_live: "Živé video",
     ed_live_helper: "Vypnuté: obraz kamery obnovovaný každých 10 s",
     ed_ptz: "Otáčanie a naklápanie",
+    connecting: "Pripája sa…",
+    retry: "Skúsiť znova",
   },
 };
