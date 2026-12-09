@@ -314,8 +314,12 @@ test("mini card: the banner, the camera's picture with the sound and the night o
   assert.match(h, /<div class="mvid"><img src="\/api\/camera_proxy\/camera\.nursery\?token=x"/);
   assert.match(h, /<span>Quiet · Last cry 48 min\. ago<\/span>/);
   assert.match(h, /<span>Cries: 2<\/span>/);
-  for (const k of ["light", "mute", "track", "live"]) assert.match(h, new RegExp(`class="ma[^"]*" data-k="${k}"`), k);
-  assert.match(h, /class="ma on" data-k="light"/, "night light on");
+  // The full card's buttons, under the picture: same tiles, order and labels, Privacy included
+  assert.match(h, /<\/div><div class="mfoot"><div class="acts">/);
+  const keys = [...h.matchAll(/class="act[^"]*" data-k="(\w+)"/g)].map((x) => x[1]);
+  assert.deepEqual(keys, ["light", "mute", "track", "privacy", "live"]);
+  assert.match(h, /class="act on" data-k="light"/, "night light on");
+  assert.match(h, /data-k="live"[^>]*><ha-icon icon="mdi:cctv"><\/ha-icon><span>Live<\/span>/);
   assert.doesNotMatch(h, /class="tiles"/);
   card._zoomed = true;
   card._sig = null;
@@ -364,6 +368,24 @@ test("fullscreen: night light, tracking and the alarm bottom right; the alarm so
     ["siren", "turn_on", { entity_id: "siren.nursery_alarm" }],
     ["siren", "turn_off", { entity_id: "siren.nursery_alarm" }],
   ]);
+});
+
+test("mini card: a tap on the picture goes fullscreen, and out of it back to the compact view", async () => {
+  const card = await make("baby-monitor-mini-card", C840);
+  card._fullFromFolded();
+  await settle();
+  assert.equal(card._zoomed, true);
+  assert.equal(card._full, true);
+  await card._toggleFull(false);
+  assert.equal(card._zoomed, false);
+  assert.equal(card._full, false);
+  // Fullscreen from the expanded view stays expanded on the way out
+  card._zoomed = true;
+  card._sig = null;
+  card._render();
+  await card._toggleFull(true);
+  await card._toggleFull(false);
+  assert.equal(card._zoomed, true);
 });
 
 test("mini card without a camera: the lines and the buttons under the banner", async () => {

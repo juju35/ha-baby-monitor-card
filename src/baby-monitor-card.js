@@ -1249,21 +1249,12 @@ const BM_MINI_STYLES = `
     .gl.ml span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .gl.ml ha-icon { --mdc-icon-size: 14px; flex: none; }
     .k-calm ha-icon { color: #5dcaa5; } .k-noise ha-icon { color: #ef9f27; } .k-cry ha-icon { color: #f09595; } .k-night ha-icon { color: #afa9ec; }
-    .mas { display: flex; justify-content: center; gap: 10px; }
-    .mvid .mas { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px; background: rgba(10,10,16,.45); }
-    .ma { all: unset; box-sizing: border-box; width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-          gap: 5px; color: #fff; cursor: pointer; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28);
-          touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-    .ma ha-icon { --mdc-icon-size: 20px; }
-    .ma.on { color: #fac775; box-shadow: inset 0 0 0 1px rgba(250,199,117,.7); }
-    .ma.live { width: auto; padding: 0 14px; border-radius: 20px; font-size: 12px; }
-    .ma.live ha-icon { --mdc-icon-size: 18px; }
-    .ma:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-    /* Without a camera: the lines and the buttons under the banner. */
+    /* The full card's buttons, under the picture */
+    .mfoot { padding: 8px 12px 12px; }
+    .mfoot .acts { margin-top: 0; }
+    /* Without a camera: the lines under the banner, then the buttons. */
     .mbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
     .mbar .gl.ml { background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-text-color); box-shadow: none; }
-    .mbar .ma { color: var(--secondary-text-color); background: none; box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.3)); }
-    .mbar .ma.on { color: #ba7517; }
     .mvid .vph { position: absolute; inset: 0; }
     /* Crying, face covered, out of the crib: a red outline seen from across the room, drawn inside the card's edge
        (over its content, never cut by the dashboard's grid). */
@@ -1326,7 +1317,7 @@ const bmClock = (ms) => {
 class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-card", BM_MINI_STYLES) {
   getCardSize() {
     if (this._zoomed) return super.getCardSize();
-    return this._items?.s?.("camera") && this._config?.show_video !== false ? 6 : 3;
+    return this._items?.s?.("camera") && this._config?.show_video !== false ? 7 : 4;
   }
 
   // The compact view: the banner, then the camera's picture edge to edge (refreshed every 10 s, no live session
@@ -1356,7 +1347,8 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     if (c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
     this._still = root.querySelector(".mvid img");
     this._bindAfter(root);
-    root.querySelector(".mvid img")?.addEventListener("click", () => this._act("live"));
+    // A tap on the picture: fullscreen, as on the full card (Live opens the live player)
+    root.querySelector(".mvid img")?.addEventListener("click", () => this._fullFromFolded());
     this._fitPill();
     this._popSync();
   }
@@ -1382,22 +1374,15 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     return lines.map(([icon, k, text]) => `<span class="gl ml k-${k}"><ha-icon icon="${icon}"></ha-icon><span>${rcEsc(text)}</span></span>`).join("");
   }
 
-  _miniActions(m) {
-    const buttons = this._toggles(m, ["light", "lullaby", "mute", "track"]).map(
-      ([k, icon, on]) =>
-        `<button class="ma${on ? " on" : ""}" data-k="${k}" aria-pressed="${on}" title="${rcEsc(this._t(`a_${k}`))}" aria-label="${rcEsc(this._t(`a_${k}`))}"><ha-icon icon="${icon}"></ha-icon></button>`,
-    );
-    if (m.s("camera") && !bmGone(m.s("camera")) && this._config.show_video !== false)
-      buttons.push(`<button class="ma live" data-k="live"><ha-icon icon="mdi:play"></ha-icon><span>${rcEsc(this._t("a_live"))}</span></button>`);
-    return buttons.join("");
-  }
-
+  // The compact view's buttons are the full card's (the same tiles, order, labels and "on" colours, Privacy
+  // included), under the picture so that they never cover it.
   _miniBody(m) {
     const lines = this._miniLines(m);
-    const acts = this._miniActions(m);
+    const acts = this._actions(m);
     const cam = m.s("camera");
+    const foot = acts ? `<div class="mfoot">${acts}</div>` : "";
     if (!cam || this._config.show_video === false) {
-      return lines || acts ? `<div class="mbar"><div class="mls">${lines}</div>${acts ? `<div class="mas">${acts}</div>` : ""}</div>` : "";
+      return lines || acts ? `${lines ? `<div class="mbar"><div class="mls">${lines}</div></div>` : ""}${foot}` : "";
     }
     const mode = this._videoMode(m);
     const pic = cam.attributes?.entity_picture;
@@ -1405,7 +1390,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
       mode === "none" || !pic
         ? `<div class="vph"><ha-icon icon="${m.status === "privacy" ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(m.status === "privacy" ? "privacy_on" : "st_offline"))}</span></div>`
         : `<img src="${rcEsc(pic)}" alt="">`;
-    return `<div class="mvid">${picture}<div class="mls">${lines}</div>${acts ? `<div class="mas">${acts}</div>` : ""}</div>`;
+    return `<div class="mvid">${picture}<div class="mls">${lines}</div></div>${foot}`;
   }
 
   // Live: the card's own player, in a popup at the top of the card (as ha-camera's mini card); the camera's details
@@ -1414,6 +1399,26 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     if (k !== "live") return super._act(k);
     if (this._videoMode(this._items) === "none") return super._act(k);
     this._openPlayer();
+  }
+
+  // Fullscreen from the compact view: the full card's video fullscreen, with all its controls (pan / tilt, night light,
+  // tracking, alarm, HD / SD), in the same tap (which the browser asks for); out of it, back to the compact view.
+  _fullFromFolded() {
+    if (this._videoMode(this._items) === "none") return;
+    this._fromFolded = true;
+    this._zoomed = true;
+    this._sig = null;
+    this._render();
+    super._act("live");
+  }
+
+  async _toggleFull(on = !this._full) {
+    await super._toggleFull(on);
+    if (on || !this._fromFolded) return;
+    this._fromFolded = false;
+    this._zoomed = false;
+    this._sig = null;
+    this._render();
   }
 
   connectedCallback() {
@@ -1430,6 +1435,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
   }
 
   disconnectedCallback() {
+    this._fromFolded = false;
     this._popOut?.off();
     window.removeEventListener("keydown", this._popKey);
     this._closePlayer();

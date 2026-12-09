@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 - 2026-12-09
+
+### Features
+- **Mini card, compact view: the full card's buttons**: the round icon buttons over the picture give way to the full card's own tiles, under the picture — the same order, labels and *on* colours, and **Privacy**, which the compact view lacked. The picture is no longer covered.
+
+### Fixes
+- **Mini card, compact view: a tap on the picture goes fullscreen again** (1.4.0 had it open the live player): the video fullscreen with all its controls (pan / tilt, night light, tracking, alarm, HD / SD); out of fullscreen, the card is compact again. **Live** still opens the live player.
+
 ## 1.4.0 - 2026-12-09
 
 ### Features
