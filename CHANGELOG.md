@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0 - 2026-12-09
+
+### Features
+- **Mini card, compact view: the picture as ha-camera-card's**: **privacy in the header** (the round button, red live dot or green lock, as in the full card), **details and fullscreen** as glass buttons in the picture's top right corner, the **label** bottom left — the red dot and *Live*, a tap opens the live player — and the night light, lullaby, microphone and tracking bottom right.
+- **Picture label, as ha-camera-card's** (full and mini cards): *Live* moves to the bottom left, and a **motion** shows there as a pulsing amber motion icon (the *Movement* badge is gone), a **sound** as a pulsing amber icon — a baby face while crying, a waveform for a noise. The preset list moves to the top left.
+
+### Fixes
+- **Mini card, compact view: the buttons on the picture are the size of ha-camera-card's**: 30 px (36 px on a touch screen), 6 px apart and 8 px from the edges, instead of the fullscreen buttons' 40 px.
+
 ## 1.5.0 - 2026-12-09
 
 ### Features

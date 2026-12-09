@@ -176,6 +176,26 @@ test("crying: red pill, how long, waves in the scene", async () => {
   assert.equal(cls(card), "lvl-alert st-crying");
   assert.match(h, /<div class="subt">Crying for 3 min<\/div>/);
   assert.match(h, /class="waves" stroke="#f09595"/);
+  // The picture's label, as ha-camera-card's: the crying baby, amber and pulsing, after Live
+  assert.match(h, /<span class="lt">Live<\/span><span class="snd" role="img" aria-label="Crying"><ha-icon icon="mdi:baby-face-outline">/);
+  // A motion: its icon too, before the sound
+  hass.states["binary_sensor.nursery_motion"] = st("binary_sensor.nursery_motion", "on", { device_class: "motion" });
+  card.hass = { ...hass };
+  card._sig = null;
+  card._render();
+  assert.match(html(card), /<span class="lt">Live<\/span><span class="mot" role="img" aria-label="Movement"><ha-icon icon="mdi:motion-sensor"><\/ha-icon><\/span><span class="snd"/);
+});
+
+test("mini card: details and fullscreen from the picture's corner", async () => {
+  const card = await make("baby-monitor-mini-card", C840);
+  const events = [];
+  card.dispatchEvent = (e) => events.push(e.detail?.entityId);
+  card._act("details");
+  assert.deepEqual(events, ["camera.nursery"]);
+  card._act("full");
+  await settle();
+  assert.equal(card._zoomed, true);
+  assert.equal(card._full, true);
 });
 
 test("actions: light, mute, tracking and privacy toggle", async () => {
@@ -221,7 +241,7 @@ test("video: sound, HD / SD, details; the pan / tilt pad and its presets", async
   card._full = true;
   card._sig = null;
   card._render();
-  assert.match(card._skel.vctl.innerHTML, /<div class="vtl"><span class="gl live">[\s\S]*<span class="seg" role="radiogroup"/);
+  assert.match(card._skel.vctl.innerHTML, /<div class="vtl"><span class="lbl"><span class="rec"><\/span><span class="lt">Live<\/span><\/span><span class="seg" role="radiogroup"/);
   card._full = false;
   card._sig = null;
   card._render();
@@ -325,12 +345,14 @@ test("mini card: the banner, the camera's picture with the sound and the night o
   assert.match(h, /<div class="mvid"><img src="\/api\/camera_proxy\/camera\.nursery\?token=x"/);
   assert.match(h, /<span>Quiet · Last cry 48 min\. ago<\/span>/);
   assert.match(h, /<span>Cries: 2<\/span>/);
-  // The full card's buttons as round smoked-glass buttons in the picture's bottom right corner (as the video's corner
-  // buttons and ha-camera's): same set and order, Privacy included
+  // As ha-camera-card's picture: privacy in the header, details and fullscreen top right, the label bottom left (a tap
+  // opens the live player), the full card's buttons bottom right
+  assert.match(h, /<button class="ptg" data-k="privacy" aria-pressed="false"/);
+  assert.match(h, /<div class="vtr"><button class="gl vb" data-k="details"[^>]*>[\s\S]*?<button class="gl vb" data-k="full"/);
+  assert.match(h, /<div class="vtl"><button class="lbl" data-k="live" title="Live"><span class="rec"><\/span><span class="lt">Live<\/span><\/button><\/div>/);
   assert.match(h, /<div class="vfb"><button class="gl vb fb f-light on" data-k="light"/);
   const keys = [...h.matchAll(/class="gl vb fb f-\w+[^"]*" data-k="(\w+)"/g)].map((x) => x[1]);
-  assert.deepEqual(keys, ["light", "mute", "track", "privacy", "live"]);
-  assert.match(h, /data-k="live"[^>]*title="Live"[^>]*><ha-icon icon="mdi:cctv">/);
+  assert.deepEqual(keys, ["light", "mute", "track"]);
   assert.doesNotMatch(h, /class="mfoot"/);
   assert.doesNotMatch(h, /class="tiles"/);
   card._zoomed = true;
