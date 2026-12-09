@@ -274,6 +274,13 @@ test("video: privacy shows a panel with a button to show the camera; offline sho
   clickVideo(card, "unprivacy");
   await settle();
   assert.deepEqual(json(hass.services.at(-1)), ["switch", "turn_off", { entity_id: "switch.nursery_privacy_mode" }]);
+  // Its switch unavailable: greyed out, a tap does nothing, never the live dot
+  hass.states["switch.nursery_privacy_mode"] = st("switch.nursery_privacy_mode", "unavailable");
+  card.hass = { ...hass };
+  card._sig = null;
+  card._render();
+  assert.match(html(card), /<button class="ptg dis" data-k="privacy" disabled aria-disabled="true"[^>]*><ha-icon icon="mdi:cancel">/);
+  assert.doesNotMatch(html(card), /class="pdot"/);
 });
 
 test("fullscreen: the browser's own when it can, else the card's (iPhone), lifting the card's containment", async () => {
@@ -384,6 +391,13 @@ test("mini card: a tap on the picture goes fullscreen, and out of it back to the
   await card._toggleFull(false);
   assert.equal(card._zoomed, false);
   assert.equal(card._full, false);
+  // Left while fullscreen from the compact view: compact again when it comes back
+  card._fullFromFolded();
+  await settle();
+  card.disconnectedCallback();
+  assert.equal(card._zoomed, false);
+  card.connectedCallback();
+  await settle();
   // Fullscreen from the expanded view stays expanded on the way out
   card._zoomed = true;
   card._sig = null;

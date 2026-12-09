@@ -147,3 +147,18 @@ test("mini card live player: closed by Escape, a click outside, the page hidden 
   await page.close();
   assert.deepEqual(r, { escape: true, inside: true, outside: true, hidden: true, zoomed: true });
 });
+
+test("mini card: a tap on the picture puts the video fullscreen, and out of it the card is compact again", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    $(".mvid img").click();
+    await frames();
+    const full = { zoomed: el._zoomed, full: el._full, pop: !!$(".pop") };
+    await el._toggleFull(false);
+    await frames();
+    return { full, zoomed: el._zoomed, picture: !!$(".mvid img") };
+  });
+  await page.close();
+  assert.deepEqual(r.full, { zoomed: true, full: true, pop: false }, "fullscreen, no live player");
+  assert.deepEqual({ zoomed: r.zoomed, picture: r.picture }, { zoomed: false, picture: true });
+});

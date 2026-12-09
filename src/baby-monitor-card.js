@@ -371,18 +371,24 @@ class BabyMonitorCard extends RcCard {
     return this._climate(m);
   }
 
-  // The illustrated header: badge, title, `sub` and pill on the left, the nursery at the right, the floor (or the sound
-  // ribbon of the mini card) along the bottom.
   // The privacy switch in the header, as ha-camera-card's for a single camera: a round button at the right, the red
-  // live dot while the camera films, a green-tinted lock while it is hidden. Tap: toggle; hold: its details.
+  // live dot while the camera films, a green-tinted lock while it is hidden. Tap: toggle; hold: its details. Its switch
+  // unavailable (camera offline): greyed out, and a tap does nothing.
   _privacyToggle(m) {
-    if (!m.s("privacy")) return "";
-    const on = bmIsOn(m.s("privacy"));
-    const label = rcEsc(this._t(on ? "privacy_on" : "a_privacy"));
+    const sw = m.s("privacy");
+    if (!sw) return "";
+    const label = rcEsc(this._t("a_privacy"));
+    if (bmGone(sw)) {
+      return `<button class="ptg dis" data-k="privacy" disabled aria-disabled="true" title="${label}" aria-label="${label}"><ha-icon icon="mdi:cancel"></ha-icon></button>`;
+    }
+    const on = bmIsOn(sw);
+    const title = on ? rcEsc(this._t("privacy_on")) : label;
     const mark = on ? `<ha-icon icon="mdi:eye-lock"></ha-icon>` : `<span class="pdot"></span>`;
-    return `<button class="ptg${on ? " private" : ""}" data-k="privacy" aria-pressed="${on}" title="${label}" aria-label="${label}">${mark}</button>`;
+    return `<button class="ptg${on ? " private" : ""}" data-k="privacy" aria-pressed="${on}" title="${title}" aria-label="${title}">${mark}</button>`;
   }
 
+  // The illustrated header: badge, title, `sub` and pill on the left, the nursery at the right, the floor (or the sound
+  // ribbon of the mini card) along the bottom.
   _banner(m, sub, ground, side = "") {
     const c = this._config;
     const nav = c.navigation_path;
@@ -494,7 +500,7 @@ class BabyMonitorCard extends RcCard {
       lullaby: ["lullaby", "mdi:music", "mdi:music"],
       mute: ["mute", "mdi:microphone", "mdi:microphone-off"],
       track: ["track", "mdi:target-account", "mdi:target-account"],
-      privacy: ["privacy", "mdi:eye", "mdi:eye-off"],
+      privacy: ["privacy", "mdi:eye-lock-open", "mdi:eye-lock"],
     };
     return keys
       .filter((k) => m.s(icons[k][0]))
@@ -1021,8 +1027,8 @@ class BabyMonitorCard extends RcCard {
            background: #17152e; cursor: pointer; outline: none; }
     .vid[hidden] { display: none; }
     /* Edge to edge, as the compact view's picture: right under the banner, the card's padding cancelled */
-    .vid:not(.full) { margin: 0 -12px; width: calc(100% + 24px); border-radius: 0; }
-    .top:empty + .vid:not(.full) { margin-top: -12px; }
+    .vid:not(.full) { margin: 12px -12px 0; width: calc(100% + 24px); border-radius: 0; }
+    .top:has(> .banner) + .vid:not(.full) { margin-top: 0; }
     .vs, .vs > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
     .vs > img { object-fit: cover; }
     .vid.full, .vid:fullscreen { aspect-ratio: auto; border-radius: 0; background: #000; cursor: default; }
@@ -1196,6 +1202,7 @@ class BabyMonitorCard extends RcCard {
     .ptg .pdot { width: 12px; height: 12px; border-radius: 50%; background: #e24b4a; }
     .ptg.private { color: color-mix(in srgb, var(--success-color, #43a047) 60%, var(--primary-text-color, #212121));
                    background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
+    .ptg.dis { opacity: .5; cursor: not-allowed; }
     .ptg:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
     .banner .ptg { position: absolute; z-index: 2; right: 12px; top: 20px; color: #0c447c; background: rgba(255,255,255,.7);
                    box-shadow: inset 0 0 0 1px rgba(13,42,69,.12); backdrop-filter: blur(4px); }
@@ -1288,7 +1295,9 @@ const BM_MINI_STYLES = `
     /* The buttons in the picture's bottom right corner, as the video's corner buttons (they wrap on a narrow card) */
     .mvid .vfb { left: 10px; right: 10px; bottom: 10px; flex-wrap: wrap; justify-content: flex-end; }
     .mvid .vfb .fb.on { color: #fac775; }
-    .mvid .vfb .f-track.on, .mvid .vfb .f-privacy.on { color: var(--primary-color, #03a9f4); }
+    .mvid .vfb .f-track.on { color: var(--primary-color, #03a9f4); }
+    /* Privacy on: the green lock, as the header's switch */
+    .mvid .vfb .f-privacy.on { color: #c0dd97; }
     /* Without a picture: the full card's tiles under the lines */
     .mfoot { padding: 8px 12px 12px; }
     .mfoot .acts { margin-top: 0; }
@@ -1487,6 +1496,8 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
   }
 
   disconnectedCallback() {
+    // Left while fullscreen from the compact view: compact again when it comes back
+    if (this._fromFolded) this._zoomed = false;
     this._fromFolded = false;
     this._popOut?.off();
     window.removeEventListener("keydown", this._popKey);
