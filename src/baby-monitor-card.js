@@ -371,9 +371,25 @@ class BabyMonitorCard extends RcCard {
     return this._climate(m);
   }
 
+  // The privacy switch in the header, as ha-camera-card's for a single camera: a round button at the right, the red
+  // live dot while the camera films, a green-tinted lock while it is hidden. Tap: toggle; hold: its details. Its switch
+  // unavailable (camera offline): greyed out, and a tap does nothing.
+  _privacyToggle(m) {
+    const sw = m.s("privacy");
+    if (!sw) return "";
+    const label = rcEsc(this._t("a_privacy"));
+    if (bmGone(sw)) {
+      return `<button class="ptg dis" data-k="privacy" disabled aria-disabled="true" title="${label}" aria-label="${label}"><ha-icon icon="mdi:cancel"></ha-icon></button>`;
+    }
+    const on = bmIsOn(sw);
+    const title = on ? rcEsc(this._t("privacy_on")) : label;
+    const mark = on ? `<ha-icon icon="mdi:eye-lock"></ha-icon>` : `<span class="pdot"></span>`;
+    return `<button class="ptg${on ? " private" : ""}" data-k="privacy" aria-pressed="${on}" title="${title}" aria-label="${title}">${mark}</button>`;
+  }
+
   // The illustrated header: badge, title, `sub` and pill on the left, the nursery at the right, the floor (or the sound
   // ribbon of the mini card) along the bottom.
-  _banner(m, sub, ground) {
+  _banner(m, sub, ground, side = "") {
     const c = this._config;
     const nav = c.navigation_path;
     const night = this._night();
@@ -387,7 +403,7 @@ class BabyMonitorCard extends RcCard {
           <div class="tt"><div class="trow"><div class="title">${rcEsc(c.title || this._t("title"))}</div>${chip}</div>${this._subRow(m, sub)}</div>
         </div>
         <svg class="room" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${scene}</svg>
-        ${ground}
+        ${side}${ground}
       </div>`;
   }
 
@@ -484,7 +500,7 @@ class BabyMonitorCard extends RcCard {
       lullaby: ["lullaby", "mdi:music", "mdi:music"],
       mute: ["mute", "mdi:microphone", "mdi:microphone-off"],
       track: ["track", "mdi:target-account", "mdi:target-account"],
-      privacy: ["privacy", "mdi:eye", "mdi:eye-off"],
+      privacy: ["privacy", "mdi:eye-lock-open", "mdi:eye-lock"],
     };
     return keys
       .filter((k) => m.s(icons[k][0]))
@@ -494,8 +510,8 @@ class BabyMonitorCard extends RcCard {
       });
   }
 
-  _actions(m) {
-    const acts = this._toggles(m, ["light", "lullaby", "mute", "track", "privacy"]);
+  _actions(m, privacy = true) {
+    const acts = this._toggles(m, ["light", "lullaby", "mute", "track", ...(privacy ? ["privacy"] : [])]);
     if (m.s("camera") && !bmGone(m.s("camera"))) acts.push(["live", "mdi:cctv", false]);
     if (!acts.length) return "";
     return `<div class="acts">${acts
@@ -562,12 +578,14 @@ class BabyMonitorCard extends RcCard {
     const subHtml = sub ? `<div class="subt">${rcEsc(sub)}</div>` : "";
     const head =
       c.illustration !== false
-        ? this._banner(m, subHtml, this._ground(null))
+        ? this._banner(m, subHtml, this._ground(null), this._privacyToggle(m))
         : `<div class="head${c.navigation_path ? " nav" : ""}"${c.navigation_path ? ' role="link" tabindex="0"' : ""}>
             <div class="badge"><ha-icon icon="mdi:baby-carriage"></ha-icon></div>
             <div class="tt"><div class="trow"><div class="title">${rcEsc(c.title || this._t("title"))}</div><span class="pill"><span class="pt">${rcEsc(this._statusText(m))}</span></span></div>${this._subRow(m, subHtml)}</div>
+            ${this._privacyToggle(m)}
           </div>`;
-    const rest = `${this._tileGrid(m)}${this._ribbon(m)}${this._actions(m)}${this._detections(m)}${this._tonight(m)}`;
+    // Privacy is in the header, as in ha-camera-card: not among the buttons
+    const rest = `${this._tileGrid(m)}${this._ribbon(m)}${this._actions(m, false)}${this._detections(m)}${this._tonight(m)}`;
     this._layout(m, `lvl-${BM_LEVEL[m.status]} st-${m.status}${dark ? " dk" : ""}`, head, rest);
     this._fitPill();
   }
@@ -603,6 +621,8 @@ class BabyMonitorCard extends RcCard {
     if (this._config.navigation_path) {
       const h = k.top.querySelector(".head");
       if (h) rcBindNav(h, this._config.navigation_path);
+      // The privacy switch sits in the header without the illustration: a tap on it toggles, it does not navigate.
+      h?.querySelector(".ptg")?.addEventListener("click", (ev) => ev.stopPropagation());
     }
     this._bindAfter(k.top);
     this._bindAfter(k.rest);
@@ -1006,6 +1026,9 @@ class BabyMonitorCard extends RcCard {
     .vid { position: relative; margin-top: 12px; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; width: 100%;
            background: #17152e; cursor: pointer; outline: none; }
     .vid[hidden] { display: none; }
+    /* Edge to edge, as the compact view's picture: right under the banner, the card's padding cancelled */
+    .vid:not(.full) { margin: 12px -12px 0; width: calc(100% + 24px); border-radius: 0; }
+    .top:has(> .banner) + .vid:not(.full) { margin-top: 0; }
     .vs, .vs > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
     .vs > img { object-fit: cover; }
     .vid.full, .vid:fullscreen { aspect-ratio: auto; border-radius: 0; background: #000; cursor: default; }
@@ -1171,6 +1194,26 @@ class BabyMonitorCard extends RcCard {
     .banner .zoom:hover { background: rgba(255,255,255,.75); color: #0c447c; }
     .banner.night .zoom:hover { background: rgba(255,255,255,.22); color: #fff; }
     .banner .tt { min-width: 0; flex: 1 1 auto; }
+    /* The privacy switch, as ha-camera-card's: round, at the header's right, over the nursery (clear of the zoom) */
+    .ptg { flex: none; width: 40px; height: 40px; margin: 0 0 0 auto; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+           display: flex; align-items: center; justify-content: center; color: var(--primary-text-color);
+           background: var(--secondary-background-color, rgba(128,128,128,.12)); }
+    .ptg ha-icon { --mdc-icon-size: 22px; }
+    .ptg .pdot { width: 12px; height: 12px; border-radius: 50%; background: #e24b4a; }
+    .ptg.private { color: color-mix(in srgb, var(--success-color, #43a047) 60%, var(--primary-text-color, #212121));
+                   background: color-mix(in srgb, var(--success-color, #43a047) 16%, transparent); }
+    .ptg.dis { opacity: .5; cursor: not-allowed; }
+    .ptg:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
+    .banner .ptg { position: absolute; z-index: 2; right: 12px; top: 20px; color: #0c447c; background: rgba(255,255,255,.7);
+                   box-shadow: inset 0 0 0 1px rgba(13,42,69,.12); backdrop-filter: blur(4px); }
+    .banner .ptg.private { color: #27500a; background: color-mix(in srgb, #97c459 45%, rgba(255,255,255,.8)); }
+    .banner.night .ptg, .st-offline .banner .ptg { color: #fff; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+    .banner.night .ptg.private, .st-offline .banner .ptg.private { color: #c0dd97; background: color-mix(in srgb, #639922 35%, rgba(255,255,255,.1)); }
+    .banner:has(.zoom) .ptg { right: 36px; }
+    /* The nursery moves left of the switch, in the same room (cut from its left): the title keeps its width */
+    .banner:has(.ptg) .room { right: 60px; width: calc(var(--sw) - 56px); }
+    .banner:has(.ptg):has(.zoom) .room { right: 84px; width: calc(var(--sw) - 80px); }
+    .banner:has(.ptg):has(.zoom) .head { padding-right: calc(var(--sw) + 8px); }
     .trow { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .trow > .title { flex: 0 1 auto; min-width: 0; }
     .trow > .bpill, .trow > .pill { flex: none; max-width: none; }
@@ -1249,21 +1292,18 @@ const BM_MINI_STYLES = `
     .gl.ml span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .gl.ml ha-icon { --mdc-icon-size: 14px; flex: none; }
     .k-calm ha-icon { color: #5dcaa5; } .k-noise ha-icon { color: #ef9f27; } .k-cry ha-icon { color: #f09595; } .k-night ha-icon { color: #afa9ec; }
-    .mas { display: flex; justify-content: center; gap: 10px; }
-    .mvid .mas { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px; background: rgba(10,10,16,.45); }
-    .ma { all: unset; box-sizing: border-box; width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-          gap: 5px; color: #fff; cursor: pointer; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.28);
-          touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-    .ma ha-icon { --mdc-icon-size: 20px; }
-    .ma.on { color: #fac775; box-shadow: inset 0 0 0 1px rgba(250,199,117,.7); }
-    .ma.live { width: auto; padding: 0 14px; border-radius: 20px; font-size: 12px; }
-    .ma.live ha-icon { --mdc-icon-size: 18px; }
-    .ma:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-    /* Without a camera: the lines and the buttons under the banner. */
+    /* The buttons in the picture's bottom right corner, as the video's corner buttons (they wrap on a narrow card) */
+    .mvid .vfb { left: 10px; right: 10px; bottom: 10px; flex-wrap: wrap; justify-content: flex-end; }
+    .mvid .vfb .fb.on { color: #fac775; }
+    .mvid .vfb .f-track.on { color: var(--primary-color, #03a9f4); }
+    /* Privacy on: the green lock, as the header's switch */
+    .mvid .vfb .f-privacy.on { color: #c0dd97; }
+    /* Without a picture: the full card's tiles under the lines */
+    .mfoot { padding: 8px 12px 12px; }
+    .mfoot .acts { margin-top: 0; }
+    /* Without a camera: the lines under the banner, then the buttons. */
     .mbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
     .mbar .gl.ml { background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-text-color); box-shadow: none; }
-    .mbar .ma { color: var(--secondary-text-color); background: none; box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.3)); }
-    .mbar .ma.on { color: #ba7517; }
     .mvid .vph { position: absolute; inset: 0; }
     /* Crying, face covered, out of the crib: a red outline seen from across the room, drawn inside the card's edge
        (over its content, never cut by the dashboard's grid). */
@@ -1326,7 +1366,7 @@ const bmClock = (ms) => {
 class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-card", BM_MINI_STYLES) {
   getCardSize() {
     if (this._zoomed) return super.getCardSize();
-    return this._items?.s?.("camera") && this._config?.show_video !== false ? 6 : 3;
+    return this._items?.s?.("camera") && this._config?.show_video !== false ? 6 : 4;
   }
 
   // The compact view: the banner, then the camera's picture edge to edge (refreshed every 10 s, no live session
@@ -1356,7 +1396,8 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     if (c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
     this._still = root.querySelector(".mvid img");
     this._bindAfter(root);
-    root.querySelector(".mvid img")?.addEventListener("click", () => this._act("live"));
+    // A tap on the picture: fullscreen, as on the full card (Live opens the live player)
+    root.querySelector(".mvid img")?.addEventListener("click", () => this._fullFromFolded());
     this._fitPill();
     this._popSync();
   }
@@ -1382,30 +1423,35 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     return lines.map(([icon, k, text]) => `<span class="gl ml k-${k}"><ha-icon icon="${icon}"></ha-icon><span>${rcEsc(text)}</span></span>`).join("");
   }
 
-  _miniActions(m) {
-    const buttons = this._toggles(m, ["light", "lullaby", "mute", "track"]).map(
-      ([k, icon, on]) =>
-        `<button class="ma${on ? " on" : ""}" data-k="${k}" aria-pressed="${on}" title="${rcEsc(this._t(`a_${k}`))}" aria-label="${rcEsc(this._t(`a_${k}`))}"><ha-icon icon="${icon}"></ha-icon></button>`,
-    );
-    if (m.s("camera") && !bmGone(m.s("camera")) && this._config.show_video !== false)
-      buttons.push(`<button class="ma live" data-k="live"><ha-icon icon="mdi:play"></ha-icon><span>${rcEsc(this._t("a_live"))}</span></button>`);
-    return buttons.join("");
+  // The compact view's buttons over the picture: the full card's buttons (same set and order, Privacy included) as
+  // round smoked-glass buttons in its bottom right corner, like the video's own corner buttons (fullscreen) and
+  // ha-camera's; the icon takes its colour when on. Without a picture, the full card's tiles under the lines.
+  _cornerButtons(m) {
+    const acts = this._toggles(m, ["light", "lullaby", "mute", "track", "privacy"]);
+    if (m.s("camera") && !bmGone(m.s("camera"))) acts.push(["live", "mdi:cctv", false]);
+    return acts
+      .map(([k, icon, on]) => {
+        const label = rcEsc(this._t(`a_${k}`));
+        return `<button class="gl vb fb f-${k}${on ? " on" : ""}" data-k="${k}" aria-pressed="${on}" title="${label}" aria-label="${label}"><ha-icon icon="${icon}"></ha-icon></button>`;
+      })
+      .join("");
   }
 
   _miniBody(m) {
     const lines = this._miniLines(m);
-    const acts = this._miniActions(m);
     const cam = m.s("camera");
     if (!cam || this._config.show_video === false) {
-      return lines || acts ? `<div class="mbar"><div class="mls">${lines}</div>${acts ? `<div class="mas">${acts}</div>` : ""}</div>` : "";
+      const acts = this._actions(m);
+      return lines || acts ? `${lines ? `<div class="mbar"><div class="mls">${lines}</div></div>` : ""}${acts ? `<div class="mfoot">${acts}</div>` : ""}` : "";
     }
+    const corner = this._cornerButtons(m);
     const mode = this._videoMode(m);
     const pic = cam.attributes?.entity_picture;
     const picture =
       mode === "none" || !pic
         ? `<div class="vph"><ha-icon icon="${m.status === "privacy" ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(m.status === "privacy" ? "privacy_on" : "st_offline"))}</span></div>`
         : `<img src="${rcEsc(pic)}" alt="">`;
-    return `<div class="mvid">${picture}<div class="mls">${lines}</div>${acts ? `<div class="mas">${acts}</div>` : ""}</div>`;
+    return `<div class="mvid">${picture}<div class="mls">${lines}</div>${corner ? `<div class="vfb">${corner}</div>` : ""}</div>`;
   }
 
   // Live: the card's own player, in a popup at the top of the card (as ha-camera's mini card); the camera's details
@@ -1414,6 +1460,26 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     if (k !== "live") return super._act(k);
     if (this._videoMode(this._items) === "none") return super._act(k);
     this._openPlayer();
+  }
+
+  // Fullscreen from the compact view: the full card's video fullscreen, with all its controls (pan / tilt, night light,
+  // tracking, alarm, HD / SD), in the same tap (which the browser asks for); out of it, back to the compact view.
+  _fullFromFolded() {
+    if (this._videoMode(this._items) === "none") return;
+    this._fromFolded = true;
+    this._zoomed = true;
+    this._sig = null;
+    this._render();
+    super._act("live");
+  }
+
+  async _toggleFull(on = !this._full) {
+    await super._toggleFull(on);
+    if (on || !this._fromFolded) return;
+    this._fromFolded = false;
+    this._zoomed = false;
+    this._sig = null;
+    this._render();
   }
 
   connectedCallback() {
@@ -1430,6 +1496,9 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
   }
 
   disconnectedCallback() {
+    // Left while fullscreen from the compact view: compact again when it comes back
+    if (this._fromFolded) this._zoomed = false;
+    this._fromFolded = false;
     this._popOut?.off();
     window.removeEventListener("keydown", this._popKey);
     this._closePlayer();

@@ -1,6 +1,6 @@
 {
   "name": "ha-baby-monitor-card",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "A Lovelace card for Home Assistant baby monitors: the nursery, the live video, the room climate, the sound of the last hour, the night light, the lullaby and the night so far.",
   "repository": {
     "type": "git",
