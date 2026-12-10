@@ -118,6 +118,19 @@ const bmScene = ({ night, status, light, animate }) => {
 // The status pill's place, decided by measurement after each render and each new width (the rule of the other cards):
 // on the title row when the whole title and the pill's whole label fit there; else on its own line under the
 // subtitle; else its dot alone, on the title row (its label kept in title and aria-label).
+// A text's whole width (px, fractional), cut or not: its text measured by a range, which neither the ellipsis nor the
+// box clips — scrollWidth and clientWidth are whole pixels, so a text cut by less than one went unseen.
+const bmTextWidth = (el) => {
+  let w = 0;
+  try {
+    const range = el.ownerDocument.createRange();
+    range.selectNodeContents(el);
+    w = range.getBoundingClientRect().width;
+  } catch {
+    // No range (an old engine): the box's measures below.
+  }
+  return Math.max(w, el.scrollWidth > el.clientWidth ? el.scrollWidth : el.getBoundingClientRect().width);
+};
 const bmPlacePill = (head, row, ground) => {
   if (!head) return;
   head.removeAttribute("data-wrap");
@@ -127,13 +140,13 @@ const bmPlacePill = (head, row, ground) => {
   if (!text?.getBoundingClientRect || text.getBoundingClientRect().width <= 1) return;
   const name = row.querySelector(".title");
   const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-  const title = name ? (name.scrollWidth > name.clientWidth ? name.scrollWidth : name.getBoundingClientRect().width) + gap : 0;
-  if (title + pill.getBoundingClientRect().width <= row.getBoundingClientRect().width + 0.5) return;
+  const title = name ? bmTextWidth(name) + gap : 0;
+  if (title + pill.getBoundingClientRect().width <= row.getBoundingClientRect().width + 0.05) return;
   head.setAttribute("data-wrap", "");
   const box = row.parentElement.getBoundingClientRect();
   const frame = head.getBoundingClientRect();
   const out = ground && (box.bottom > ground.getBoundingClientRect().top + 0.5 || box.top < frame.top - 0.5);
-  if (text.scrollWidth > text.clientWidth + 0.5 || out) {
+  if (bmTextWidth(text) > text.getBoundingClientRect().width + 0.05 || out) {
     head.removeAttribute("data-wrap");
     head.setAttribute("data-dot", "");
   }
@@ -219,7 +232,8 @@ class BabyMonitorCard extends RcCard {
     this._fetch(true);
     if (typeof ResizeObserver !== "function") return;
     this._resize ??= new ResizeObserver((entries) => {
-      const w = Math.round(entries.at(-1).contentRect.width);
+      // The exact width: a CSS breakpoint crossed by a fraction of a pixel changes the header too.
+      const w = entries.at(-1).contentRect.width;
       if (w === this._fitWidth) return;
       this._fitWidth = w;
       cancelAnimationFrame(this._fitFrame);
