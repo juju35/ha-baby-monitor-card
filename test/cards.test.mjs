@@ -466,3 +466,38 @@ test("the editor writes only what differs from the defaults", () => {
   form.listeners["value-changed"]({ detail: { value: { type: "custom:baby-monitor-card", device: "c840", night_start: "19:00", noise_threshold: 50, show_video: false } } });
   assert.deepEqual(json(out), { type: "custom:baby-monitor-card", device: "c840", show_video: false });
 });
+
+test("charter: no filled button, the action on outlined in its accent colour, tiles with a 10 px radius", () => {
+  const css = `${bm.RC_BASE_STYLES}\n${cards["baby-monitor-card"].styles}`;
+  const rule = (sel) => css.match(new RegExp(`(?:^|[}\\s])${sel.replace(/[.()]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+  assert.match(rule(".act"), /background: transparent/);
+  assert.match(rule(".act"), /inset 0 0 0 1px color-mix\(in srgb, var\(--primary-text-color, #212121\) 18%, transparent\)/);
+  assert.doesNotMatch(rule(".act.on"), /background/);
+  assert.match(rule(".act.on"), /var\(--a\) 60%, transparent/);
+  assert.match(rule(".act:hover"), /var\(--a\) 8%, transparent/);
+  for (const sel of [".tile", ".layout-tiles .tile", ".btile"]) assert.match(rule(sel), /border-radius: 10px/, sel);
+});
+
+test("visual editor: schema and labels set again once the language's translations are in", () => {
+  // Until its file has loaded, a language reads the English texts (scripts/i18n-split.mjs).
+  const fr = { ...bm.BM_I18N.fr };
+  for (const k of Object.keys(fr)) delete bm.BM_I18N.fr[k];
+  try {
+    const ed = new (bm.customElements.get("baby-monitor-card-editor"))();
+    const config = { type: "custom:baby-monitor-card", language: "fr" };
+    ed.setConfig(config);
+    ed.hass = makeHass();
+    const form = ed._form;
+    const [schema, label] = [form.schema, form.computeLabel];
+    assert.equal(label({ name: "illustration_theme" }), bm.BM_I18N.en.ed_illustration_theme);
+    Object.assign(bm.BM_I18N.fr, fr);
+    // The redraw the translations loader asks for once the file is in.
+    ed.setConfig(config);
+    assert.notEqual(form.schema, schema);
+    assert.notEqual(form.computeLabel, label);
+    assert.ok(JSON.stringify(form.schema).includes(JSON.stringify(fr.ed_theme_auto)));
+    assert.equal(form.computeLabel({ name: "illustration_theme" }), fr.ed_illustration_theme);
+  } finally {
+    Object.assign(bm.BM_I18N.fr, fr);
+  }
+});

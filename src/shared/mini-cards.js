@@ -10,6 +10,7 @@ import { pickerDefine } from "./card-picker.js";
 import { RC_VERSION } from "./core.js";
 import { rcOutside, rcUnzoom, rcZoomClick, rcZoomIcon, watchOutside } from "./overviews.js";
 import { rcBindNav, rcEsc, rcLang, rcMemo, rcMoreInfo, rcT } from "./helpers.js";
+import { RC_I18N } from "./i18n/tables.js";
 import { RC_BASE_STYLES, RC_MINI_STYLES } from "./common-styles.js";
 
 export const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
@@ -184,9 +185,6 @@ export const rcEditor = ({ card, helpers, schema, autos = {} }) => {
       this._lang = lang;
       if (!this._form) {
         this._form = document.createElement("ha-form");
-        this._form.computeLabel = (s) => rcT(i18n, this._lang, `ed_${s.name}`);
-        this._form.computeHelper = (s) =>
-          helpers.includes(s.name) ? rcT(i18n, this._lang, `ed_${s.name}_helper`) : undefined;
         this._form.addEventListener("value-changed", (ev) => {
           const config = { ...ev.detail.value };
           for (const k of RC_ENTITY_LISTS) if (k in config) config[k] = rcListKeep(config[k], this._config[k]);
@@ -213,7 +211,15 @@ export const rcEditor = ({ card, helpers, schema, autos = {} }) => {
         for (const [k, auto] of Object.entries(autos)) data[k] ??= auto(h, this._config);
         return data;
       });
-      this._form.schema = rcMemo(memo, "schema", [lang, this._config, h.entities, h.devices, h.areas], () =>
+      // The language's texts are filled in place once its file has loaded (scripts/i18n-split.mjs): how many there
+      // are is part of the key, so that a form first drawn in English gets a new schema and new label functions then.
+      const texts = Object.keys(i18n[lang] || {}).length + Object.keys(RC_I18N[lang] || {}).length;
+      if (memo.texts !== texts) {
+        memo.texts = texts;
+        this._form.computeLabel = (s) => rcT(i18n, this._lang, `ed_${s.name}`);
+        this._form.computeHelper = (s) => (helpers.includes(s.name) ? rcT(i18n, this._lang, `ed_${s.name}_helper`) : undefined);
+      }
+      this._form.schema = rcMemo(memo, "schema", [lang, texts, this._config, h.entities, h.devices, h.areas], () =>
         schema(lang, h, this._config),
       );
     }

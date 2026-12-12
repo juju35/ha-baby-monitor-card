@@ -1177,13 +1177,14 @@ class BabyMonitorCard extends RcCard {
     .rbx, .nx { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; color: var(--secondary-text-color); }
     .acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 12px; }
     .act { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0;
-           border-radius: 10px; box-shadow: inset 0 0 0 1px var(--divider-color, rgba(127,127,127,.25)); font-size: 11px; color: var(--secondary-text-color);
-           touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+           border-radius: 10px; background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent);
+           font-size: 11px; font-weight: 500; color: var(--secondary-text-color); touch-action: pan-y; user-select: none; -webkit-user-select: none; --a: #ba7517; }
     .act ha-icon { --mdc-icon-size: 18px; }
     .act span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; box-sizing: border-box; }
-    .act.on { color: var(--primary-text-color); }
-    .act.on ha-icon { color: #ba7517; }
-    .act:hover { background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+    /* ha-* charter: no fill; the one on with an accent outline, its icon in the accent colour and its text 40 % accent. */
+    .act.on { color: color-mix(in srgb, var(--a) 40%, var(--primary-text-color, #212121)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 60%, transparent); }
+    .act.on ha-icon { color: var(--a); }
+    .act:hover { background: color-mix(in srgb, var(--a) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 40%, transparent); }
     .dets { display: flex; flex-wrap: wrap; gap: 6px; }
     .det { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 6px; border-radius: 999px;
            font-size: 11px; color: var(--secondary-text-color); background: var(--secondary-background-color, rgba(127,127,127,.08)); }
