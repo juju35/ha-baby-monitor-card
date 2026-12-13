@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.3 - 2026-12-13
+
+### Fixes
+- Mini card: `illustration: false` now applies to the folded view too. Only the expanded view honoured it: the folded card kept the illustrated nursery. It now shows the full card's plain header — the badge, the title, the status pill, the HD / SD switch and the privacy toggle — above the picture, and the zoom button works as before.
+
 ## 1.6.2 - 2026-12-10
 
 ### Fixes
