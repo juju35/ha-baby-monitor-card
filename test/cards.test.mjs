@@ -361,6 +361,22 @@ test("mini card: the banner, the camera's picture with the sound and the night o
   assert.match(html(card), /class="tiles"/);
 });
 
+test("mini card: illustration false is the plain header folded and zoomed, the picture and privacy kept", async () => {
+  for (const extra of [{}, { illustration: true }]) assert.match(html(await make("baby-monitor-mini-card", { ...C840, ...extra })), /class="banner/);
+  const card = await make("baby-monitor-mini-card", { ...C840, illustration: false });
+  const h = html(card);
+  assert.doesNotMatch(h, /class="banner/, "no banner folded");
+  assert.match(h, /<ha-card class="lvl-ok st-calm bn">\s*<div class="head">/);
+  assert.match(h, /<span class="pill"><span class="pt">Calm<\/span><\/span>/);
+  assert.match(h, /<button class="ptg" data-k="privacy" aria-pressed="false"/);
+  assert.match(h, /<div class="mvid"><img src="\/api\/camera_proxy\/camera\.nursery\?token=x"/);
+  card._zoomed = true;
+  card._sig = null;
+  card._render();
+  assert.doesNotMatch(html(card), /class="banner/, "no banner zoomed");
+  assert.match(html(card), /class="tiles"/);
+});
+
 test("mini card: the HD / SD switch under the title, folded too", async () => {
   const hass = makeHass();
   const card = await make("baby-monitor-mini-card", C840, hass);

@@ -590,14 +590,7 @@ class BabyMonitorCard extends RcCard {
     }
     const sub = c.show_subtitle !== false ? this._subText(m) : "";
     const subHtml = sub ? `<div class="subt">${rcEsc(sub)}</div>` : "";
-    const head =
-      c.illustration !== false
-        ? this._banner(m, subHtml, this._ground(null), this._privacyToggle(m))
-        : `<div class="head${c.navigation_path ? " nav" : ""}"${c.navigation_path ? ' role="link" tabindex="0"' : ""}>
-            <div class="badge"><ha-icon icon="mdi:baby-carriage"></ha-icon></div>
-            <div class="tt"><div class="trow"><div class="title">${rcEsc(c.title || this._t("title"))}</div><span class="pill"><span class="pt">${rcEsc(this._statusText(m))}</span></span></div>${this._subRow(m, subHtml)}</div>
-            ${this._privacyToggle(m)}
-          </div>`;
+    const head = c.illustration !== false ? this._banner(m, subHtml, this._ground(null), this._privacyToggle(m)) : this._plainHead(m, subHtml);
     // Privacy is in the header, as in ha-camera-card: not among the buttons
     const rest = `${this._tileGrid(m)}${this._ribbon(m)}${this._actions(m, false)}${this._detections(m)}${this._tonight(m)}`;
     this._layout(m, `lvl-${BM_LEVEL[m.status]} st-${m.status}${dark ? " dk" : ""}`, head, rest);
@@ -748,6 +741,17 @@ class BabyMonitorCard extends RcCard {
   }
 
   // The line under the title: the HD / SD switch, then the subtitle.
+  // The plain header (`illustration: false`), on the full card and the mini card: the badge, the title and the pill,
+  // the subtitle under them, the privacy toggle at the right.
+  _plainHead(m, subHtml) {
+    const c = this._config;
+    return `<div class="head${c.navigation_path ? " nav" : ""}"${c.navigation_path ? ' role="link" tabindex="0"' : ""}>
+            <div class="badge"><ha-icon icon="mdi:baby-carriage"></ha-icon></div>
+            <div class="tt"><div class="trow"><div class="title">${rcEsc(c.title || this._t("title"))}</div><span class="pill"><span class="pt">${rcEsc(this._statusText(m))}</span></span></div>${this._subRow(m, subHtml)}</div>
+            ${this._privacyToggle(m)}
+          </div>`;
+  }
+
   _subRow(m, sub) {
     const seg = this._headSeg(m);
     return seg ? `<div class="srow">${seg}${sub}</div>` : sub;
@@ -1324,6 +1328,8 @@ rcRegister(BabyMonitorCard, BabyMonitorCardEditor, "Baby Monitor Card", "A baby 
 // ── Mini card ────────────────────────────────────────────────────────────────
 // The compact view's picture, lines and buttons.
 const BM_MINI_STYLES = `
+    /* illustration: false — the full card's plain header, 12 px from the edges of the borderless mini card */
+    ha-card.bn > .head { padding: 12px; }
     .mvid { position: relative; aspect-ratio: 16 / 10; background: #262626; overflow: hidden; }
     .mvid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
     .mls { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
@@ -1426,8 +1432,9 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     this._dropStream();
     const c = this._config;
     const sub = c.show_subtitle !== false ? this._subText(m) : "";
-    // Privacy in the header, as ha-camera-card's
-    const banner = this._banner(m, sub ? `<div class="subt">${rcEsc(sub)}</div>` : "", this._ground(m.ribbon), this._privacyToggle(m));
+    // Privacy in the header, as ha-camera-card's; `illustration: false`: the full card's plain header.
+    const subHtml = sub ? `<div class="subt">${rcEsc(sub)}</div>` : "";
+    const banner = c.illustration !== false ? this._banner(m, subHtml, this._ground(m.ribbon), this._privacyToggle(m)) : this._plainHead(m, subHtml);
     const html = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
       <ha-card class="lvl-${BM_LEVEL[m.status]} st-${m.status} bn${dark ? " dk" : ""}">${banner}${this._miniBody(m)}</ha-card>`;
     // The live player stays where it is (its stream goes on): only the card under it is drawn again
