@@ -706,6 +706,9 @@ class BabyMonitorCard extends RcCard {
       this._player.stateObj = cam;
       this._player.muted = this._muted !== false;
       this._player.controls = false;
+      // Fullscreen: the whole picture, letterboxed, from the poster to the live stream (Home Assistant's player otherwise
+      // sizes its poster and each of its players its own way, so the picture jumps while it connects).
+      this._player.fitMode = this._full ? "contain" : undefined;
     }
     if (this._still && cam?.attributes?.entity_picture && !this._still.getAttribute?.("src")) this._still.src = cam.attributes.entity_picture;
   }
@@ -1086,6 +1089,7 @@ class BabyMonitorCard extends RcCard {
     .vs > img { object-fit: cover; }
     .vid.full, .vid:fullscreen { aspect-ratio: auto; border-radius: 0; background: #000; cursor: default; }
     .vid.full .vs > img { object-fit: contain; }
+    .vid.full .vs > * { --video-max-height: 100vh; }
     .vid.pseudo { position: fixed; inset: 0; z-index: 9999; margin: 0; }
     .vid.pseudo:popover-open { width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; color: inherit; }
     .vid.pseudo::backdrop { background: #000; }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.5 - 2026-12-19
+
+### Fixes
+- Fullscreen: the picture no longer jumps in size while the live stream connects. Home Assistant's player is told to show the whole picture, letterboxed, from its first image to the live stream, instead of a cropped poster first.
+
 ## 1.6.4 - 2026-12-19
 
 ### Fixes
