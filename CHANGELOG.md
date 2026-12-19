@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.4 - 2026-12-19
+
+### Fixes
+- Fullscreen in a dashboard of the Home Assistant app: a tap on the video now covers the whole screen again. Where the app does not offer the browser's fullscreen, the card's own one was held inside the card by the dashboard around it (sections, a theme's effects); the video is now raised above the page.
+
 ## 1.6.3 - 2026-12-13
 
 ### Fixes
