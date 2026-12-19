@@ -174,3 +174,37 @@ test("mini card: a tap on the picture puts the video fullscreen, and out of it t
   assert.deepEqual(r.full, { zoomed: true, full: true, pop: false, raised: true, covers: true, fit: "contain" }, "fullscreen, no live player");
   assert.deepEqual({ zoomed: r.zoomed, picture: r.picture }, { zoomed: false, picture: true });
 });
+
+test("a camera offering WebRTC plays it alone, its still as the poster, and keeps its session in and out of fullscreen", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    customElements.get("ha-web-rtc-player") ||
+      customElements.define("ha-web-rtc-player", class extends HTMLElement {
+        connectedCallback() { window.__rtc = (window.__rtc || 0) + 1; }
+      });
+    const ws = el._hass.callWS;
+    const cam = el._hass.states["camera.nursery"];
+    const states = { ...el._hass.states, "camera.nursery": { ...cam, attributes: { ...cam.attributes, supported_features: 2 } } };
+    el.hass = { ...el._hass, states, callWS: async (msg) => (msg.type === "camera/capabilities" ? { frontend_stream_types: ["hls", "web_rtc"] } : ws(msg)) };
+    await frames();
+    Element.prototype.requestFullscreen = undefined;
+    const players = window.__players || 0;
+    $(".mvid img").click();
+    await frames();
+    const stream = $(".vs bm-camera-stream");
+    const rtc = stream?.querySelector("ha-web-rtc-player");
+    const full = { rtc: !!rtc, hls: !!stream?.querySelector("ha-camera-stream"), poster: !!rtc?.posterUrl, fit: rtc?.fitMode, sessions: window.__rtc };
+    // Out of fullscreen from the expanded view: the same session, filling the card
+    el._fromFolded = false;
+    await el._toggleFull(false);
+    await frames();
+    const after = { same: $(".vs ha-web-rtc-player") === rtc, fit: rtc?.fitMode, sessions: window.__rtc };
+    return { full, after, players: (window.__players || 0) - players };
+  });
+  await page.close();
+  assert.deepEqual(r, {
+    full: { rtc: true, hls: false, poster: true, fit: "contain", sessions: 1 },
+    after: { same: true, fit: "cover", sessions: 1 },
+    players: 0,
+  });
+});

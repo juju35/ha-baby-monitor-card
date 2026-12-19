@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.6 - 2026-12-19
+
+### Fixes
+- Live video, as in ha-camera-card: a camera that offers WebRTC (a Tapo through go2rtc) plays it alone, with its last still as the picture while the session starts. Home Assistant's player started HLS and WebRTC side by side and kept the one that loaded — two sessions on the camera, a black frame, then the picture changing size as each player took over, most visible when opening fullscreen. Home Assistant's player stays the fallback for the other cameras and a WebRTC session that brings no video.
+
 ## 1.6.5 - 2026-12-19
 
 ### Fixes

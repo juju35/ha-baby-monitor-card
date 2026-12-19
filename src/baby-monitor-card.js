@@ -63,6 +63,147 @@ const bmLoadStream = (entity) => {
   return bmStreamLoad;
 };
 
+// The card's player. Home Assistant's own (ha-camera-stream) starts HLS and WebRTC side by side and keeps the one that
+// loads: two sessions per camera (a Tapo camera allows very few), and the picture changes size as each player takes
+// over. A camera that offers WebRTC plays it alone here (ha-web-rtc-player, one session in go2rtc), its last still as
+// the poster while the session starts; Home Assistant's player is the fallback, for the other cameras and a WebRTC
+// session that brings no video. As in ha-camera-card.
+const BM_STREAM_FEATURE = 2;
+class BmCameraStream extends HTMLElement {
+  // The card gives hass only to a player that declares it; passed on to the inner one.
+  static elementProperties = new Map([["hass", {}]]);
+
+  constructor() {
+    super();
+    this._muted = true;
+    this._controls = false;
+    this._caps = new Map(); // entity → true (WebRTC), false, or the pending request
+    this._failed = new Set(); // entities whose WebRTC session brought no video
+    this._player = null;
+    this.addEventListener("streams", (ev) => {
+      if (ev.target !== this._player || this._player.localName !== "ha-web-rtc-player" || ev.detail?.hasVideo !== false) return;
+      this._failed.add(this._player.entityid);
+      this._sync();
+    });
+  }
+
+  get stateObj() {
+    return this._obj;
+  }
+  set stateObj(v) {
+    if (v === this._obj) return;
+    this._obj = v;
+    this._sync();
+  }
+  get hass() {
+    return this._hass;
+  }
+  set hass(v) {
+    this._hass = v;
+    this._pass("hass", v);
+  }
+  get muted() {
+    return this._muted;
+  }
+  set muted(v) {
+    this._muted = !!v;
+    this._pass("muted", this._muted);
+  }
+  get controls() {
+    return this._controls;
+  }
+  set controls(v) {
+    this._controls = !!v;
+    this._pass("controls", this._controls);
+  }
+  get fitMode() {
+    return this._fit;
+  }
+  set fitMode(v) {
+    this._fit = v;
+    this._pass("fitMode", v);
+  }
+  get aspectRatio() {
+    return this._ratio;
+  }
+  set aspectRatio(v) {
+    this._ratio = v;
+    this._pass("aspectRatio", v);
+  }
+  get updateComplete() {
+    return this._player?.updateComplete ?? Promise.resolve(true);
+  }
+
+  _pass(key, v) {
+    if (this._player) this._player[key] = v;
+  }
+
+  // WebRTC alone when the camera offers it; asked once per camera.
+  _webRtc(id) {
+    const known = this._caps.get(id);
+    if (typeof known === "boolean") return known;
+    if (known) return undefined; // asking
+    if (!this._hass?.callWS || !customElements.get("ha-web-rtc-player")) return false;
+    const ask = this._hass
+      .callWS({ type: "camera/capabilities", entity_id: id })
+      .then(
+        (caps) => this._caps.set(id, !!caps?.frontend_stream_types?.includes("web_rtc")),
+        () => this._caps.set(id, false),
+      )
+      .then(() => {
+        if (this._obj?.entity_id === id) this._sync();
+      });
+    this._caps.set(id, ask);
+    return undefined;
+  }
+
+  _sync() {
+    const obj = this._obj;
+    const id = obj?.entity_id;
+    const live = !!id && (obj.attributes?.supported_features & BM_STREAM_FEATURE) !== 0;
+    const rtc = live && !this._failed.has(id) ? this._webRtc(id) : false;
+    if (rtc === undefined) {
+      this._use(null); // nothing until the camera says what it offers: no HLS session for nothing
+      return;
+    }
+    if (rtc) {
+      const p = this._player;
+      if (p?.localName !== "ha-web-rtc-player" || p.entityid !== id) {
+        const player = document.createElement("ha-web-rtc-player");
+        player.entityid = id;
+        // The camera's last still while the session starts: a picture at once instead of a black frame.
+        const still = obj.attributes?.entity_picture;
+        if (still) player.posterUrl = this._hass?.hassUrl ? this._hass.hassUrl(still) : still;
+        player.setAttribute("autoplay", "");
+        player.setAttribute("playsinline", "");
+        player.autoplay = true;
+        player.playsinline = true;
+        this._use(player);
+      }
+      return;
+    }
+    if (!id) {
+      this._use(null);
+      return;
+    }
+    if (this._player?.localName !== "ha-camera-stream") this._use(document.createElement("ha-camera-stream"));
+    this._player.stateObj = obj;
+  }
+
+  _use(player) {
+    this._player?.remove();
+    this._player = player;
+    if (!player) return;
+    player.hass = this._hass;
+    player.muted = this._muted;
+    player.controls = this._controls;
+    player.fitMode = this._fit;
+    player.aspectRatio = this._ratio;
+    this.append(player);
+  }
+}
+if (!customElements.get("bm-camera-stream")) customElements.define("bm-camera-stream", BmCameraStream);
+
 // ── Scene ────────────────────────────────────────────────────────────────────
 // The nursery, 200 × 80, drawn to the banner's right edge: a window (the moon and stars by night, the sun and a cloud by
 // day), the night light on its stand (glowing when on), the crib and the baby under its blanket, the mobile above it
@@ -678,7 +819,7 @@ class BabyMonitorCard extends RcCard {
       this._dropStream();
       this._streamKey = key;
       if (mode === "live" && customElements.get("ha-camera-stream")) {
-        this._player = document.createElement("ha-camera-stream");
+        this._player = document.createElement("bm-camera-stream");
         this._playerReady = true;
         vs.appendChild(this._player);
       } else if (mode !== "none") {
@@ -706,9 +847,8 @@ class BabyMonitorCard extends RcCard {
       this._player.stateObj = cam;
       this._player.muted = this._muted !== false;
       this._player.controls = false;
-      // Fullscreen: the whole picture, letterboxed, from the poster to the live stream (Home Assistant's player otherwise
-      // sizes its poster and each of its players its own way, so the picture jumps while it connects).
-      this._player.fitMode = this._full ? "contain" : undefined;
+      // The card's box filled; fullscreen: the whole picture, letterboxed, from the poster to the live stream.
+      this._player.fitMode = this._full ? "contain" : "cover";
     }
     if (this._still && cam?.attributes?.entity_picture && !this._still.getAttribute?.("src")) this._still.src = cam.attributes.entity_picture;
   }
@@ -1089,7 +1229,7 @@ class BabyMonitorCard extends RcCard {
     .vs > img { object-fit: cover; }
     .vid.full, .vid:fullscreen { aspect-ratio: auto; border-radius: 0; background: #000; cursor: default; }
     .vid.full .vs > img { object-fit: contain; }
-    .vid.full .vs > * { --video-max-height: 100vh; }
+    .vs > bm-camera-stream > * { display: block; width: 100%; height: 100%; --video-max-height: 100%; }
     .vid.pseudo { position: fixed; inset: 0; z-index: 9999; margin: 0; }
     .vid.pseudo:popover-open { width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; color: inherit; }
     .vid.pseudo::backdrop { background: #000; }
@@ -1409,7 +1549,7 @@ const BM_MINI_STYLES = `
     .pbtn:focus-visible, .pretry:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
     .pvid { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #0d0f12; }
     .pvid > .pplay, .pvid > .ppost { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .pvid > .pplay > * { display: block; width: 100%; height: 100%; --video-max-height: 100%; }
+    .pvid > .pplay > *, .pvid > .pplay > bm-camera-stream > * { display: block; width: 100%; height: 100%; --video-max-height: 100%; }
     .pvid > .ppost { object-fit: cover; filter: blur(6px) brightness(.6); transform: scale(1.06); }
     .pop.live .ppost, .pop.connecting .pplay, .pop.off .pplay { visibility: hidden; }
     .pover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #fff;
@@ -1659,7 +1799,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     }, 500);
     const start = () => {
       if (this._pop !== pop || pop.state !== "connecting") return;
-      const player = document.createElement("ha-camera-stream");
+      const player = document.createElement("bm-camera-stream");
       player.hass = this._hass;
       player.stateObj = this._hass.states[pop.entity];
       player.muted = pop.muted;
