@@ -151,14 +151,26 @@ test("mini card live player: closed by Escape, a click outside, the page hidden 
 test("mini card: a tap on the picture puts the video fullscreen, and out of it the card is compact again", { skip }, async () => {
   const page = await mount();
   const r = await page.evaluate(async () => {
+    // The Home Assistant app: no element fullscreen, the card's own instead
+    Element.prototype.requestFullscreen = undefined;
     $(".mvid img").click();
     await frames();
-    const full = { zoomed: el._zoomed, full: el._full, pop: !!$(".pop") };
+    const vid = $(".vid");
+    const rect = vid.getBoundingClientRect();
+    const full = {
+      zoomed: el._zoomed,
+      full: el._full,
+      pop: !!$(".pop"),
+      // Above the page (the dashboard around the card cannot hold it), the picture letterboxed from the start
+      raised: vid.matches(":popover-open"),
+      covers: Math.round(rect.width) === innerWidth && Math.round(rect.height) === innerHeight,
+      fit: $(".vs ha-camera-stream")?.fitMode,
+    };
     await el._toggleFull(false);
     await frames();
     return { full, zoomed: el._zoomed, picture: !!$(".mvid img") };
   });
   await page.close();
-  assert.deepEqual(r.full, { zoomed: true, full: true, pop: false }, "fullscreen, no live player");
+  assert.deepEqual(r.full, { zoomed: true, full: true, pop: false, raised: true, covers: true, fit: "contain" }, "fullscreen, no live player");
   assert.deepEqual({ zoomed: r.zoomed, picture: r.picture }, { zoomed: false, picture: true });
 });
