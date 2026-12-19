@@ -258,6 +258,7 @@ class BabyMonitorCard extends RcCard {
     // Left (another view, a conditional card hidden): the stream stops, the fullscreen ends.
     this._full = false;
     this._pseudo = false;
+    if (this._skel) this._topLayer(this._skel.vid, false);
     this._dropStream();
     this._resize?.disconnect();
     this._fitWidth = undefined;
@@ -623,6 +624,7 @@ class BabyMonitorCard extends RcCard {
     const shown = this._videoShown(m);
     k.vid.hidden = !shown;
     k.vid.className = `vid${this._full ? " full" : ""}${this._pseudo ? " pseudo" : ""}`;
+    this._topLayer(k.vid, this._pseudo);
     k.vctl.innerHTML = shown ? this._videoControls(m) : "";
     this._syncStream(m);
     if (this._config.navigation_path) {
@@ -970,6 +972,25 @@ class BabyMonitorCard extends RcCard {
     this._render();
   }
 
+  // In a dashboard, an ancestor of the card (a section, a theme's transform, filter or backdrop-filter, containment)
+  // holds the position: fixed video inside the card, as in the Home Assistant app where the browser's fullscreen is
+  // not offered. The video is raised to the top layer as a popover, which no ancestor confines; it stays in place in
+  // the page, so its stream keeps playing.
+  _topLayer(vid, on) {
+    if (typeof vid?.showPopover !== "function") return;
+    try {
+      if (on) {
+        vid.setAttribute("popover", "manual");
+        if (!vid.matches(":popover-open")) vid.showPopover();
+      } else if (vid.hasAttribute("popover")) {
+        if (vid.matches(":popover-open")) vid.hidePopover();
+        vid.removeAttribute("popover");
+      }
+    } catch (_e) {
+      vid.removeAttribute("popover");
+    }
+  }
+
   _wake(on) {
     if (!on) {
       this._wakeLock?.release?.().catch?.(() => {});
@@ -1066,6 +1087,8 @@ class BabyMonitorCard extends RcCard {
     .vid.full, .vid:fullscreen { aspect-ratio: auto; border-radius: 0; background: #000; cursor: default; }
     .vid.full .vs > img { object-fit: contain; }
     .vid.pseudo { position: fixed; inset: 0; z-index: 9999; margin: 0; }
+    .vid.pseudo:popover-open { width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; color: inherit; }
+    .vid.pseudo::backdrop { background: #000; }
     ha-card.pfs { container-type: normal; contain: none; overflow: visible; }
     .vctl { position: absolute; inset: 0; pointer-events: none; }
     .vctl > * { pointer-events: auto; }
