@@ -2,7 +2,7 @@
 // Digital zoom of the video, in the card as in fullscreen, as on ha-camera-card: two fingers (or a trackpad pinch), a
 // double tap (2.5× on the point tapped, and back), the mouse wheel in fullscreen; one finger or the mouse then moves
 // the picture. Only a transform changes: the stream goes on. The zoom keeps the point of the picture at the centre, as
-// a fraction of it, so that it holds when the video changes size (fullscreen, a phone turned).
+// a fraction of it, so that it holds when the video changes size (a phone turned).
 export const BM_ZOOM_TAP = 2.5;
 export const BM_ZOOM_MAX = 5;
 export const BM_DOUBLE_TAP_MS = 280;

@@ -1140,6 +1140,8 @@ class BabyMonitorCard extends RcCard {
   async _toggleFull(on = !this._full) {
     // Escape or the button right after a tap: that tap does not turn it round again
     this._dropTap();
+    // Fullscreen, in and out, starts from the whole picture
+    if (this._pic?.k > 1) this._pic.reset();
     const vid = this._skel?.vid;
     if (on) {
       this._full = true;

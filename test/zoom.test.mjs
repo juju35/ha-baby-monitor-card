@@ -101,7 +101,8 @@ test("video zoom: double tap, drag, slow pinch, tap, badge", { skip: !browser &&
   await page.mouse.click(400, 400);
   await page.waitForTimeout(400);
   z = await zoom();
-  assert.deepEqual([z.full, z.covered], [false, true]);
+  assert.deepEqual([z.full, z.k], [false, 1]);
+  await twice(cx, cy); // zoomed in the card
   // Pressed near the edge, let go outside: back over the picture, no button held, it does not follow the mouse
   await page.mouse.move(r.x + 3, cy);
   await page.mouse.down();
@@ -114,7 +115,8 @@ test("video zoom: double tap, drag, slow pinch, tap, badge", { skip: !browser &&
   // A tap to leave fullscreen, then Escape before it counts: out, and not in again
   await page.mouse.click(cx, cy);
   await page.waitForTimeout(400);
-  assert.equal((await zoom()).full, true);
+  z = await zoom();
+  assert.deepEqual([z.full, z.k, z.badge], [true, 1, ""], "fullscreen from the zoomed picture: the whole one");
   await page.mouse.click(400, 400);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
