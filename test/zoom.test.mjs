@@ -142,7 +142,7 @@ test("fullscreen_quality, overlay_timeout and hide_overlay (juju35/ha-camera#148
       const el = document.createElement("baby-monitor-card");
       const base = { type: "custom:baby-monitor-card", ...config, entities: { ...config.entities, quality } };
       window.conf = (extra) => el.setConfig({ ...base, ...extra });
-      conf({ fullscreen_quality: "hd", overlay_timeout: 0.6 });
+      conf({ overlay_timeout: 0.6 });
       window.set = () => {
         el.hass = {
           ...hass,
@@ -163,7 +163,7 @@ test("fullscreen_quality, overlay_timeout and hide_overlay (juju35/ha-camera#148
   );
   const see = () => page.evaluate(() => ({ idle: $(".vid").hasAttribute("idle"), full: $(".vid").classList.contains("full"), calls: calls.join() }));
   const opacity = (s) => page.evaluate((s) => getComputedStyle($(s)).opacity, s);
-  // HD for the time of the fullscreen, then back
+  // HD for the time of the fullscreen by default, then back
   await page.evaluate(() => el._toggleFull(true).then(set));
   assert.deepEqual(await see(), { idle: false, full: true, calls: "hd" });
   // Faded there too; a finger's tap brings the controls back without leaving, a second one leaves
@@ -185,7 +185,7 @@ test("fullscreen_quality, overlay_timeout and hide_overlay (juju35/ha-camera#148
   await page.waitForTimeout(350);
   await page.evaluate(() => set());
   assert.deepEqual(await see(), { idle: false, full: false, calls: "hd,sd" });
-  // Picked by hand in fullscreen: it stays
+  // Picked in fullscreen, without the option too: the one from before comes back; the header's switch stays
   await page.evaluate(async () => {
     calls.length = 0;
     await el._toggleFull(true);
@@ -194,8 +194,23 @@ test("fullscreen_quality, overlay_timeout and hide_overlay (juju35/ha-camera#148
     set();
     await el._toggleFull(false);
     set();
+    calls.push("|");
+    conf({ fullscreen_quality: "same", overlay_timeout: 0.6 });
+    await el._toggleFull(true);
+    $('.vtl [data-quality="hd"]').click();
+    set();
+    await el._toggleFull(false);
+    set();
+    calls.push("|");
+    $('.head [data-quality="hd"]').click();
+    set();
+    await el._toggleFull(true);
+    await el._toggleFull(false);
+    q = "sd";
+    conf({ overlay_timeout: 0.6 });
+    set();
   });
-  assert.equal((await see()).calls, "hd,sd");
+  assert.equal((await see()).calls, "hd,sd,sd,|,hd,sd,|,hd");
   // The card leaving the page while fullscreen: put back
   await page.evaluate(async () => {
     calls.length = 0;

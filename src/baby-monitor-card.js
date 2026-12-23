@@ -310,7 +310,7 @@ class BabyMonitorCard extends RcCard {
     show_video: true,
     live: true,
     ptz: true,
-    fullscreen_quality: "same",
+    fullscreen_quality: "hd",
     overlay_timeout: 0,
     show_tonight: true,
     night_start: "19:00",
@@ -940,8 +940,8 @@ class BabyMonitorCard extends RcCard {
     const s = m.s("quality");
     const option = (s?.attributes?.options ?? []).find((o) => String(o).toLowerCase() === q);
     if (!option || String(s.state).toLowerCase() === q) return;
-    // Picked by hand in fullscreen: it stays on the way out
-    this._before = null;
+    // Picked in fullscreen: until it is left, as on ha-camera; the header's switch is the lasting one
+    if (this._full) this._before ??= { entity_id: m.roles.quality, option: s.state };
     rcCall(this._hass, "select", "select_option", { entity_id: m.roles.quality, option });
   }
 
@@ -950,7 +950,8 @@ class BabyMonitorCard extends RcCard {
   _fullQuality(on, now = false) {
     const m = this._items;
     if (on) {
-      const s = m?.s?.("quality");
+      if (!m || this._videoMode(m) !== "live") return;
+      const s = m.s("quality");
       const q = String(this._config.fullscreen_quality ?? "").toLowerCase();
       const option = (s?.attributes?.options ?? []).find((o) => String(o).toLowerCase() === q);
       if (!option || bmGone(s) || this._before || String(s.state).toLowerCase() === q) return;
@@ -1597,9 +1598,9 @@ const bmSchema = (booleans) => (lang) => [
       select: {
         mode: "dropdown",
         options: [
-          { value: "same", label: rcT(BM_I18N, lang, "ed_fullscreen_same") },
           { value: "hd", label: "HD" },
           { value: "sd", label: "SD" },
+          { value: "same", label: rcT(BM_I18N, lang, "ed_fullscreen_same") },
         ],
       },
     },
