@@ -419,6 +419,7 @@ class BabyMonitorCard extends RcCard {
     // The section and the pad fold back, without acting.
     this._open = false;
     this._ptzOpen = false;
+    this._recOpen = false;
     this._sig = null;
   }
 
@@ -740,6 +741,7 @@ class BabyMonitorCard extends RcCard {
     const video = [this._full, this._pseudo, this._ptzOpen, this._muted, this._visible, this._playerReady, this._sirenAsk];
     if (!this._changed([states, m.status, m.ribbon, m.night, dark, night, this._open, video])) {
       this._updatePlayer(m);
+      if (this._recs) this._recs.hass = this._hass;
       return;
     }
     const sub = c.show_subtitle !== false ? this._subText(m) : "";
@@ -759,9 +761,10 @@ class BabyMonitorCard extends RcCard {
     const focusKey = active?.dataset?.k ?? active?.dataset?.v;
     if (!this._skel) {
       root.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-        <ha-card><div class="top"></div><div class="vid" tabindex="-1"><div class="vs"></div><div class="vctl"></div><button class="gl unzoom" data-v="unzoom" hidden></button></div><div class="rest"></div></ha-card>`;
+        <ha-card><div class="top"></div><div class="vid" tabindex="-1"><div class="vs"></div><div class="vctl"></div><button class="gl unzoom" data-v="unzoom" hidden></button></div><div class="rest"></div><div class="recs" hidden></div></ha-card>`;
       const q = (sel) => root.querySelector(sel);
-      this._skel = { card: q("ha-card"), top: q(".top"), vid: q(".vid"), vs: q(".vs"), vctl: q(".vctl"), rest: q(".rest") };
+      this._skel = { card: q("ha-card"), top: q(".top"), vid: q(".vid"), vs: q(".vs"), vctl: q(".vctl"), rest: q(".rest"), recs: q(".recs") };
+      this._recs = null;
       this._streamKey = null;
       const vid = this._skel.vid;
       const badge = q(".unzoom");
@@ -806,7 +809,55 @@ class BabyMonitorCard extends RcCard {
     }
     this._bindAfter(k.top);
     this._bindAfter(k.rest);
+    this._syncRecs(m);
     if (focusKey) root.querySelector(`[data-k="${focusKey}"], [data-v="${focusKey}"]`)?.focus({ preventScroll: true });
+  }
+
+  // ── Recordings (juju35/ha-camera#151) ──
+  // Under the card, folded: the camera's recordings on a timeline (bm-recordings), from the folder set in `recordings`,
+  // else the SD card's own with Tapo Cameras. Nothing is asked before it is unfolded; kept, as the video, when the rest
+  // of the card is drawn again.
+  _syncRecs(m) {
+    const box = this._skel?.recs;
+    if (!box) return;
+    const c = this._config;
+    const entity = m.roles.camera;
+    const recordings = !entity || c.recordings === false ? null : bmRecConf(c.recordings) || bmRecTapo(this._hass, entity);
+    const [source] = bmRecSources(this._hass, [{ key: entity, name: "", recordings }], () => this._items && this._syncRecs(this._items));
+    box.hidden = !source;
+    const open = !!source && !!this._recOpen;
+    if (!open) {
+      this._recs?.remove();
+      this._recs = null;
+    }
+    if (!source) return;
+    const html = `<ha-icon icon="mdi:chevron-${open ? "down" : "right"}"></ha-icon><span class="fn">${rcEsc(this._t("rec_title"))}</span>`;
+    let head = box.querySelector(".fh");
+    if (!head) {
+      box.innerHTML = '<button class="fh"></button>';
+      head = box.querySelector(".fh");
+      head.addEventListener("click", () => {
+        this._recOpen = !this._recOpen;
+        this._syncRecs(this._items);
+      });
+    }
+    if (head._html !== html) {
+      head._html = html;
+      head.innerHTML = html;
+      head.setAttribute("aria-expanded", String(open));
+    }
+    if (!open) return;
+    if (!this._recs) {
+      this._recs = document.createElement("bm-recordings");
+      this._recs.addEventListener("bm-recordings-live", () => {
+        this._recOpen = false;
+        this._syncRecs(this._items);
+        this._skel?.vid.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      });
+      box.appendChild(this._recs);
+    }
+    this._recs.setup({ sources: [source], options: typeof c.recordings === "object" ? c.recordings : {}, lang: this._lang(), t: (k, vars) => this._t(k, vars) });
+    this._recs.hass = this._hass;
   }
 
   // ── Video ──
@@ -1479,6 +1530,8 @@ class BabyMonitorCard extends RcCard {
     .det.on ha-icon { color: #1d9e75; }
     .det:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .fold { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+    .recs { margin-top: 12px; } .recs[hidden] { display: none; } .recs .fh { padding-top: 8px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+    .recs bm-recordings { margin-top: 10px; }
     .fh { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; }
     .fh ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
     .fn { font-weight: 500; color: var(--primary-text-color); }
@@ -1583,7 +1636,7 @@ class BabyMonitorCard extends RcCard {
 const bmRoleOf = (m, role) => m.roles[role] ?? "";
 
 // ── Editor ───────────────────────────────────────────────────────────────────
-const bmSchema = (booleans) => (lang) => [
+const bmSchema = (booleans) => (lang, _hass, config) => [
   { name: "device", selector: { device: {} } },
   { name: "title", selector: { text: {} } },
   { name: "navigation_path", selector: { navigation: {} } },
@@ -1606,12 +1659,14 @@ const bmSchema = (booleans) => (lang) => [
     },
   },
   { name: "overlay_timeout", selector: { number: { min: 0, max: 300, step: 1, unit_of_measurement: "s", mode: "box" } } },
+  // With its formats (YAML, an object): not a text to edit here
+  ...(typeof config?.recordings === "object" || config?.recordings === false ? [] : [{ name: "recordings", selector: { text: {} } }]),
   { name: "night_start", selector: { time: {} } },
   { name: "noise_threshold", selector: { number: { min: 20, max: 120, step: 1, unit_of_measurement: "dB", mode: "box" } } },
   ...rcAdvanced(BM_I18N, lang, "entities", "ideal_temperature", "ideal_humidity", "language"),
 ];
 
-const BM_HELPERS = ["device", "title", "live", "fullscreen_quality", "overlay_timeout", "night_start", "noise_threshold", "zoom", "entities", "ideal_temperature", "ideal_humidity", "language"];
+const BM_HELPERS = ["device", "title", "live", "fullscreen_quality", "overlay_timeout", "recordings", "night_start", "noise_threshold", "zoom", "entities", "ideal_temperature", "ideal_humidity", "language"];
 
 const BabyMonitorCardEditor = rcEditor({
   card: BabyMonitorCard,
