@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Obrót i pochylenie",
     connecting: "Łączenie…",
     retry: "Ponów",
+    ed_fullscreen_quality: "Jakość na pełnym ekranie",
+    ed_fullscreen_quality_helper: "Jakość kamery na pełnym ekranie, dla wszystkich oglądających; po wyjściu wraca poprzednia",
+    ed_fullscreen_same: "Jak na karcie",
+    ed_overlay_timeout: "Ukryj elementy sterujące po",
+    ed_overlay_timeout_helper: "Sekundy bez dotyku i ruchu myszy, po których nazwa i przyciski na obrazie znikają (0: nigdy)",
   },
 };

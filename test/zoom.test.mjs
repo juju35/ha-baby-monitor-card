@@ -129,3 +129,90 @@ test("video zoom: double tap, drag, slow pinch, tap, badge", { skip: !browser &&
   assert.equal((await zoom()).k, 1);
   await page.close();
 });
+
+test("fullscreen_quality, overlay_timeout and hide_overlay (juju35/ha-camera#148, #149)", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await harness.openServedPage(browser, { theme: "light", width: 400, script: mock.pageScript("calm") });
+  const { hass, config } = mock.setup({ scene: "calm", theme: "light", config: { animations: false } });
+  const quality = Object.keys(hass.states).find((id) => /^select\..*quality/.test(id)) ?? "select.test_quality";
+  await page.evaluate(
+    ({ hass, config, quality }) => {
+      Element.prototype.requestFullscreen = undefined;
+      window.calls = [];
+      window.q = "sd";
+      const el = document.createElement("baby-monitor-card");
+      const base = { type: "custom:baby-monitor-card", ...config, entities: { ...config.entities, quality } };
+      window.conf = (extra) => el.setConfig({ ...base, ...extra });
+      conf({ fullscreen_quality: "hd", overlay_timeout: 0.6 });
+      window.set = () => {
+        el.hass = {
+          ...hass,
+          states: { ...hass.states, [quality]: { entity_id: quality, state: q, attributes: { options: ["hd", "sd"] } } },
+          language: "en", locale: { language: "en" }, themes: { darkMode: false }, callWS: window.__ws,
+          callService: async (domain, service, data) => {
+            if (domain === "select") calls.push(data.option);
+            if (domain === "select") window.q = data.option;
+          },
+        };
+      };
+      set();
+      document.getElementById("root").appendChild(el);
+      window.el = el;
+      window.$ = (s) => el.shadowRoot.querySelector(s);
+    },
+    { hass, config, quality },
+  );
+  const see = () => page.evaluate(() => ({ idle: $(".vid").hasAttribute("idle"), full: $(".vid").classList.contains("full"), calls: calls.join() }));
+  const opacity = (s) => page.evaluate((s) => getComputedStyle($(s)).opacity, s);
+  // HD for the time of the fullscreen, then back
+  await page.evaluate(() => el._toggleFull(true).then(set));
+  assert.deepEqual(await see(), { idle: false, full: true, calls: "hd" });
+  // Faded there too; a finger's tap brings the controls back without leaving, a second one leaves
+  await page.waitForTimeout(1100);
+  assert.equal((await see()).idle, true);
+  assert.equal(await opacity(".vtr"), "0");
+  const tap = () =>
+    page.evaluate(() => {
+      const at = { clientX: 100, clientY: 300, bubbles: true, composed: true };
+      const on = el.shadowRoot.elementFromPoint(100, 300);
+      on.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "touch", pointerId: 5, isPrimary: true }));
+      on.dispatchEvent(new PointerEvent("pointerup", { ...at, pointerType: "touch", pointerId: 5, isPrimary: true }));
+      on.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }));
+    });
+  await tap();
+  await page.waitForTimeout(320);
+  assert.deepEqual(await see(), { idle: false, full: true, calls: "hd" });
+  await tap();
+  await page.waitForTimeout(350);
+  await page.evaluate(() => set());
+  assert.deepEqual(await see(), { idle: false, full: false, calls: "hd,sd" });
+  // Picked by hand in fullscreen: it stays
+  await page.evaluate(async () => {
+    calls.length = 0;
+    await el._toggleFull(true);
+    set();
+    $('.vtl [data-quality="sd"]').click();
+    set();
+    await el._toggleFull(false);
+    set();
+  });
+  assert.equal((await see()).calls, "hd,sd");
+  // The card leaving the page while fullscreen: put back
+  await page.evaluate(async () => {
+    calls.length = 0;
+    await el._toggleFull(true);
+    set();
+    el.remove();
+  });
+  assert.equal((await see()).calls, "hd,sd");
+  // hide_overlay
+  const bare = await page.evaluate(() => {
+    document.getElementById("root").appendChild(el);
+    conf({ hide_overlay: ["live", "sound", "pip", "details", "full", "ptz"] });
+    set();
+    return [$(".vtr").children.length, !!$(".lbl .rec"), !!$('[data-v="ptz"]')];
+  });
+  assert.deepEqual(bare, [0, false, false]);
+  await page.waitForTimeout(800);
+  assert.equal((await see()).idle, false);
+  await page.close();
+});
