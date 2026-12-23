@@ -133,6 +133,9 @@ ideal_temperature: [19, 21]
 | `show_video` | boolean | `true` | Both: the video |
 | `live` | boolean | `true` | Both: the live stream in the full card's video (`false`: the camera's picture, refreshed every 10 s); the mini card's **Live** button always plays the live stream |
 | `ptz` | boolean | `true` | Both: the pan / tilt pad and the preset positions |
+| `fullscreen_quality` | string | `hd` | Both: the stream quality in fullscreen (`same`: unchanged). `hd` or `sd` sets the camera's own **Stream quality** select (Tapo Cameras) for the time of the fullscreen, so for every viewer, then puts it back. The HD / SD switch in fullscreen works the same way: the quality from before comes back on the way out; the header's switch sets it for good |
+| `overlay_timeout` | number | `0` | Both: seconds without a touch, a mouse move or a key before the label and the buttons over the video fade out, in the card as in fullscreen (`0`: never). The next touch brings them back, and does nothing else; a motion or a sound heard stays shown. The compact view keeps its own |
+| `hide_overlay` | list | — | Both, YAML only: what to leave out of the video — `live`, `quality` (HD / SD in fullscreen), `sound`, `pip`, `details`, `full`, `ptz`, `preset`, `light`, `track`, `siren`. The compact view keeps its own buttons |
 | `show_tonight` | boolean | `true` | Both: the night strip in the Tonight section |
 | `illustration` | boolean | `true` | Both: the illustrated nursery (a plain header otherwise) |
 | `illustration_theme` | string | `auto` | Both: `auto` (the Home Assistant theme: dark is night), `day` or `night` |

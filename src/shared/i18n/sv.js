@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Panorera och luta",
     connecting: "Ansluter…",
     retry: "Försök igen",
+    ed_fullscreen_quality: "Kvalitet i helskärm",
+    ed_fullscreen_quality_helper: "Kamerans kvalitet i helskärm, för alla som tittar; återställs efteråt",
+    ed_fullscreen_same: "Som i kortet",
+    ed_overlay_timeout: "Dölj kontrollerna efter",
+    ed_overlay_timeout_helper: "Sekunder utan beröring eller musrörelse innan namn och knappar på bilden försvinner (0: aldrig)",
   },
 };

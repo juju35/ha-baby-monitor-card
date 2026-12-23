@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Forgatás és döntés",
     connecting: "Csatlakozás…",
     retry: "Újra",
+    ed_fullscreen_quality: "Minőség teljes képernyőn",
+    ed_fullscreen_quality_helper: "A kamera minősége teljes képernyőn, minden nézőnek; kilépéskor visszaáll az előző",
+    ed_fullscreen_same: "Mint a kártyán",
+    ed_overlay_timeout: "Vezérlők elrejtése ennyi idő után",
+    ed_overlay_timeout_helper: "Érintés és egérmozgás nélküli másodpercek, mielőtt a név és a gombok eltűnnek a képről (0: soha)",
   },
 };

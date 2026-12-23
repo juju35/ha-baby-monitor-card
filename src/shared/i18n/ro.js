@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Rotire și înclinare",
     connecting: "Se conectează…",
     retry: "Reîncearcă",
+    ed_fullscreen_quality: "Calitate pe ecran complet",
+    ed_fullscreen_quality_helper: "Calitatea camerei pe ecran complet, pentru toți cei care o privesc; la ieșire revine cea dinainte",
+    ed_fullscreen_same: "Ca în card",
+    ed_overlay_timeout: "Ascunde comenzile după",
+    ed_overlay_timeout_helper: "Secunde fără atingere sau mișcare a mouse-ului până când numele și butoanele de pe imagine dispar (0: niciodată)",
   },
 };

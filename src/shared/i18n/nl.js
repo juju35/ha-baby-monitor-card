@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Draaien en kantelen",
     connecting: "Verbinden…",
     retry: "Opnieuw",
+    ed_fullscreen_quality: "Kwaliteit op volledig scherm",
+    ed_fullscreen_quality_helper: "De kwaliteit van de camera op volledig scherm, voor elke kijker; daarna weer zoals ervoor",
+    ed_fullscreen_same: "Zoals in de kaart",
+    ed_overlay_timeout: "Bediening verbergen na",
+    ed_overlay_timeout_helper: "Seconden zonder aanraking of muisbeweging voordat naam en knoppen op het beeld verdwijnen (0: nooit)",
   },
 };

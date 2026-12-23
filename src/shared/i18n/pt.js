@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Orientação (PTZ)",
     connecting: "A ligar…",
     retry: "Tentar novamente",
+    ed_fullscreen_quality: "Qualidade em ecrã inteiro",
+    ed_fullscreen_quality_helper: "A qualidade da câmara em ecrã inteiro, para todos os que a veem; reposta ao sair",
+    ed_fullscreen_same: "Como no cartão",
+    ed_overlay_timeout: "Ocultar os controlos após",
+    ed_overlay_timeout_helper: "Segundos sem toque nem rato até o nome e os botões sobre a imagem desaparecerem (0: nunca)",
   },
 };

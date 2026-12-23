@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Panorering og vipning",
     connecting: "Forbinder…",
     retry: "Prøv igen",
+    ed_fullscreen_quality: "Kvalitet i fuld skærm",
+    ed_fullscreen_quality_helper: "Kameraets kvalitet i fuld skærm, for alle der ser med; sættes tilbage bagefter",
+    ed_fullscreen_same: "Som i kortet",
+    ed_overlay_timeout: "Skjul knapperne efter",
+    ed_overlay_timeout_helper: "Sekunder uden berøring eller musebevægelse, før navn og knapper på billedet forsvinder (0: aldrig)",
   },
 };

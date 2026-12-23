@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0 - 2026-12-23
+
+### Features
+- The live video now goes fullscreen in **HD**: the camera's **Stream quality** is set to it, and back to what it was on the way out. It is the camera's own stream, so every viewer gets it. `fullscreen_quality` (YAML and visual editor) changes it: `hd` (default), `sd`, or `same` to change nothing, as before (juju35/ha-camera#148).
+- The quality picked with the HD / SD switch in fullscreen now lasts until fullscreen is left, as on ha-camera: the one from before comes back. The switch in the header still sets it for good (juju35/ha-camera#148).
+- `overlay_timeout` (YAML and visual editor): the label and the buttons over the video fade out after that many seconds, in the card as in fullscreen, and come back with a touch, a mouse move or a key. Faded, they cannot be pressed: the first tap only brings them back. A motion or a sound heard stays on screen. `0` (default) never hides them (juju35/ha-camera#149).
+- `hide_overlay` (YAML): the list of what to leave out of the video: `live`, `quality`, `sound`, `pip`, `details`, `full`, `ptz`, `preset`, `light`, `track`, `siren` (juju35/ha-camera#149).
+
 ## 1.7.0 - 2026-12-23
 
 ### Features

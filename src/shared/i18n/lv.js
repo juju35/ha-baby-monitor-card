@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Pagriešana un noliekšana",
     connecting: "Savienojas…",
     retry: "Mēģināt vēlreiz",
+    ed_fullscreen_quality: "Kvalitāte pilnekrānā",
+    ed_fullscreen_quality_helper: "Kameras kvalitāte pilnekrānā visiem skatītājiem; izejot atjauno iepriekšējo",
+    ed_fullscreen_same: "Kā kartītē",
+    ed_overlay_timeout: "Paslēpt vadīklas pēc",
+    ed_overlay_timeout_helper: "Sekundes bez pieskāriena vai peles kustības, pirms nosaukums un pogas uz attēla pazūd (0: nekad)",
   },
 };

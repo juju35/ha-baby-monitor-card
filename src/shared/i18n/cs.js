@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Otáčení a naklápění",
     connecting: "Připojování…",
     retry: "Zkusit znovu",
+    ed_fullscreen_quality: "Kvalita na celé obrazovce",
+    ed_fullscreen_quality_helper: "Kvalita kamery na celé obrazovce, pro všechny diváky; po ukončení se vrátí předchozí",
+    ed_fullscreen_same: "Jako na kartě",
+    ed_overlay_timeout: "Skrýt ovládání po",
+    ed_overlay_timeout_helper: "Sekundy bez dotyku a pohybu myši, po kterých název a tlačítka na obrazu zmizí (0: nikdy)",
   },
 };

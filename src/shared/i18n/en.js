@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Pan and tilt",
     connecting: "Connecting…",
     retry: "Retry",
+    ed_fullscreen_quality: "Fullscreen quality",
+    ed_fullscreen_quality_helper: "The camera's quality in fullscreen, for every viewer; put back on the way out",
+    ed_fullscreen_same: "As in the card",
+    ed_overlay_timeout: "Hide the controls after",
+    ed_overlay_timeout_helper: "Seconds without a touch or a mouse move before the name and buttons over an image fade out (0: never)",
   },
 };

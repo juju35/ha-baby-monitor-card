@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Brandeggio (PTZ)",
     connecting: "Connessione…",
     retry: "Riprova",
+    ed_fullscreen_quality: "Qualità a schermo intero",
+    ed_fullscreen_quality_helper: "La qualità della telecamera a schermo intero, per chiunque la guardi; ripristinata all’uscita",
+    ed_fullscreen_same: "Come nella scheda",
+    ed_overlay_timeout: "Nascondi i comandi dopo",
+    ed_overlay_timeout_helper: "Secondi senza tocco né mouse prima che nome e pulsanti sull’immagine scompaiano (0: mai)",
   },
 };

@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Schwenken und Neigen",
     connecting: "Verbindung…",
     retry: "Erneut versuchen",
+    ed_fullscreen_quality: "Qualität im Vollbild",
+    ed_fullscreen_quality_helper: "Die Qualität der Kamera im Vollbild, für alle Betrachter; danach wie zuvor",
+    ed_fullscreen_same: "Wie in der Karte",
+    ed_overlay_timeout: "Bedienelemente ausblenden nach",
+    ed_overlay_timeout_helper: "Sekunden ohne Berührung oder Mausbewegung, bis Name und Tasten auf dem Bild verschwinden (0: nie)",
   },
 };

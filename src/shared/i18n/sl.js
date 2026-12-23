@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Obračanje in nagibanje",
     connecting: "Povezovanje…",
     retry: "Poskusi znova",
+    ed_fullscreen_quality: "Kakovost v celozaslonskem načinu",
+    ed_fullscreen_quality_helper: "Kakovost kamere v celozaslonskem načinu, za vse gledalce; ob izhodu se vrne prejšnja",
+    ed_fullscreen_same: "Kot na kartici",
+    ed_overlay_timeout: "Skrij gumbe po",
+    ed_overlay_timeout_helper: "Sekunde brez dotika ali premika miške, preden ime in gumbi na sliki izginejo (0: nikoli)",
   },
 };

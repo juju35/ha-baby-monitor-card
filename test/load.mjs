@@ -15,6 +15,11 @@ export const fakeNode = () => ({
   children: [],
   className: "",
   classList: { add() {}, remove() {}, toggle() {} },
+  hasAttribute() {
+    return false;
+  },
+  setAttribute() {},
+  removeAttribute() {},
   querySelector() {
     return null;
   },

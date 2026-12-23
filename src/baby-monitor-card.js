@@ -29,6 +29,8 @@ const BM_PTZ_DIRS = ["up", "left", "right", "down"];
 const BM_PTZ_ICON = { up: "mdi:chevron-up", left: "mdi:chevron-left", right: "mdi:chevron-right", down: "mdi:chevron-down" };
 const BM_PTZ_HOLD_MS = 500;
 const BM_PTZ_REPEAT_MS = 350;
+// What `hide_overlay` may leave out of the video
+const BM_OVERLAY = ["live", "quality", "sound", "pip", "details", "full", "ptz", "preset", "light", "track", "siren"];
 // The camera's still, when the video is not live: fetched again this often (ms).
 const BM_STILL_MS = 10 * 1000;
 
@@ -308,6 +310,8 @@ class BabyMonitorCard extends RcCard {
     show_video: true,
     live: true,
     ptz: true,
+    fullscreen_quality: "hd",
+    overlay_timeout: 0,
     show_tonight: true,
     night_start: "19:00",
     noise_threshold: 50,
@@ -330,7 +334,10 @@ class BabyMonitorCard extends RcCard {
     if (!config.device && !config.area && !Object.values(config.entities ?? {}).some(Boolean)) {
       throw new Error(rcT(BM_I18N, rcLang(BM_I18N, this._hass, config), "err_config"));
     }
+    // hide_overlay: what is left out of the video (an entry or a list)
+    this._bare = new Set([].concat(config.hide_overlay || []).filter((k) => BM_OVERLAY.includes(k)));
     super.setConfig(config);
+    this._idle?.wake();
   }
 
   getCardSize() {
@@ -370,6 +377,7 @@ class BabyMonitorCard extends RcCard {
       });
       this._io.observe(this);
     }
+    this._idle?.wake();
     this._fetch(true);
     if (typeof ResizeObserver !== "function") return;
     this._resize ??= new ResizeObserver((entries) => {
@@ -398,6 +406,8 @@ class BabyMonitorCard extends RcCard {
     this._dropTap();
     if (this._pic?.k > 1) this._pic.reset();
     this._wake(false);
+    this._idle?.stop();
+    this._fullQuality(false, true);
     // Left (another view, a conditional card hidden): the stream stops, the fullscreen ends.
     this._full = false;
     this._pseudo = false;
@@ -767,6 +777,11 @@ class BabyMonitorCard extends RcCard {
         // A drag or a pinch right after a tap: no fullscreen under the finger
         gesture: () => this._dropTap(),
       });
+      this._idle = new BmVideoIdle(vid, {
+        after: () => Math.max(0, Number(this._config.overlay_timeout) || 0) * 1000,
+        busy: () => !!this._held || !!this._sirenAsk,
+      });
+      this._idle.wake();
       vid.addEventListener("click", (ev) => this._onVideoClick(ev));
       vid.addEventListener("pointerdown", (ev) => this._onPtzDown(ev));
       vid.addEventListener("keydown", (ev) => this._onVideoKey(ev));
@@ -815,6 +830,7 @@ class BabyMonitorCard extends RcCard {
   }
 
   _dropStream() {
+    if (!this._full) this._fullQuality(false, true);
     this._player = null;
     this._still = null;
     this._streamKey = null;
@@ -879,7 +895,7 @@ class BabyMonitorCard extends RcCard {
 
   // The pan / tilt buttons: { up, down, left, right } (the ones the device has), with `stop` for continuous moves.
   _ptz(m) {
-    if (this._config.ptz === false) return null;
+    if (this._config.ptz === false || this._bare.has("ptz")) return null;
     const dirs = Object.fromEntries(BM_PTZ_DIRS.filter((d) => m.roles[`ptz_${d}`]).map((d) => [d, m.roles[`ptz_${d}`]]));
     return Object.keys(dirs).length ? dirs : null;
   }
@@ -924,7 +940,34 @@ class BabyMonitorCard extends RcCard {
     const s = m.s("quality");
     const option = (s?.attributes?.options ?? []).find((o) => String(o).toLowerCase() === q);
     if (!option || String(s.state).toLowerCase() === q) return;
+    // Picked in fullscreen: until it is left, as on ha-camera; the header's switch is the lasting one
+    if (this._full) this._before ??= { entity_id: m.roles.quality, option: s.state };
     rcCall(this._hass, "select", "select_option", { entity_id: m.roles.quality, option });
+  }
+
+  // `fullscreen_quality` (juju35/ha-camera#148): the camera's own quality select goes to hd or sd in fullscreen, and back
+  // to what it was on the way out. In picture in picture, once its window closes: a new stream would close it.
+  _fullQuality(on, now = false) {
+    const m = this._items;
+    if (on) {
+      if (!m || this._videoMode(m) !== "live") return;
+      const s = m.s("quality");
+      const q = String(this._config.fullscreen_quality ?? "").toLowerCase();
+      const option = (s?.attributes?.options ?? []).find((o) => String(o).toLowerCase() === q);
+      if (!option || bmGone(s) || this._before || String(s.state).toLowerCase() === q) return;
+      this._before = { entity_id: m.roles.quality, option: s.state };
+      rcCall(this._hass, "select", "select_option", { entity_id: m.roles.quality, option });
+      return;
+    }
+    if (!this._before) return;
+    const pip = globalThis.document?.pictureInPictureElement;
+    if (!now && pip && bmFindMedia(this._skel?.vs, "video") === pip) {
+      pip.addEventListener("leavepictureinpicture", () => this._full || this._fullQuality(false), { once: true });
+      return;
+    }
+    const before = this._before;
+    this._before = null;
+    rcCall(this._hass, "select", "select_option", before);
   }
 
   // The arrow keys on the HD / SD switch pick the other option (and keep the focus on it).
@@ -950,6 +993,8 @@ class BabyMonitorCard extends RcCard {
       ? `<span class="snd" role="img" aria-label="${rcEsc(this._statusText(m))}"><ha-icon icon="${m.status === "crying" ? "mdi:baby-face-outline" : "mdi:waveform"}"></ha-icon></span>`
       : "";
     const live = rcEsc(this._t("live"));
+    // hide_overlay: live — the motion and sound marks alone, nothing without any
+    if (tag === "span" && this._bare.has("live")) return motion || sound ? `<span class="lbl">${motion}${sound}</span>` : "";
     const attrs = tag === "button" ? ` data-k="live" title="${live}"` : "";
     return `<${tag} class="lbl"${attrs}><span class="rec"></span><span class="lt">${live}</span>${motion}${sound}</${tag}>`;
   }
@@ -963,12 +1008,14 @@ class BabyMonitorCard extends RcCard {
       return `<div class="vph"><ha-icon icon="${privacy ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(privacy ? "privacy_on" : "st_offline"))}</span>
         ${privacy && m.roles.privacy ? `<button class="gl show" data-v="unprivacy">${rcEsc(this._t("show_camera"))}</button>` : ""}</div>`;
     }
-    const left = `<div class="vtl">${mode === "live" ? this._liveLabel(m) : ""}${this._full ? this._qualitySeg(m) : ""}</div>`;
+    const left = `<div class="vtl">${mode === "live" ? this._liveLabel(m) : ""}${this._full && !this._bare.has("quality") ? this._qualitySeg(m) : ""}</div>`;
+    const bare = this._bare;
     const right = [
-      mode === "live" ? btn("sound", this._muted !== false ? "mdi:volume-off" : "mdi:volume-high", this._t(this._muted !== false ? "sound_on" : "sound_off")) : "",
-      mode === "live" && document.pictureInPictureEnabled ? btn("pip", "mdi:picture-in-picture-bottom-right", this._t("pip")) : "",
-      btn("details", "mdi:information-outline", this._t("details")),
-      btn("full", this._full ? "mdi:fullscreen-exit" : "mdi:fullscreen", this._t(this._full ? "close" : "fullscreen")),
+      mode === "live" && !bare.has("sound") ? btn("sound", this._muted !== false ? "mdi:volume-off" : "mdi:volume-high", this._t(this._muted !== false ? "sound_on" : "sound_off")) : "",
+      mode === "live" && document.pictureInPictureEnabled && !bare.has("pip") ? btn("pip", "mdi:picture-in-picture-bottom-right", this._t("pip")) : "",
+      bare.has("details") ? "" : btn("details", "mdi:information-outline", this._t("details")),
+      // The way out of fullscreen always shows
+      bare.has("full") && !this._full ? "" : btn("full", this._full ? "mdi:fullscreen-exit" : "mdi:fullscreen", this._t(this._full ? "close" : "fullscreen")),
     ].join("");
     const ptz = this._ptz(m);
     const padOpen = ptz && (this._ptzOpen || this._full);
@@ -980,7 +1027,7 @@ class BabyMonitorCard extends RcCard {
           return `<button class="pa p-${d}${off ? " dis" : ""}" data-v="move" data-dir="${d}"${id ? ` data-entity="${rcEsc(id)}"` : ""}${stop ? ` data-stop="${rcEsc(stop)}"` : ""} title="${rcEsc(this._t(`ptz_${d}`))}" aria-label="${rcEsc(this._t(`ptz_${d}`))}"><ha-icon icon="${BM_PTZ_ICON[d]}"></ha-icon></button>`;
         }).join("")}</div>`
       : "";
-    const presets = padOpen ? (m.s("preset")?.attributes?.options ?? []) : [];
+    const presets = padOpen && !bare.has("preset") ? (m.s("preset")?.attributes?.options ?? []) : [];
     const select = presets.length
       ? `<select class="presetsel" data-v="preset" aria-label="${rcEsc(this._t("preset"))}"><option value="" disabled selected>${rcEsc(this._t("preset"))}</option>${presets.map((o) => `<option value="${rcEsc(o)}">${rcEsc(o)}</option>`).join("")}</select>`
       : "";
@@ -993,7 +1040,7 @@ class BabyMonitorCard extends RcCard {
   _fullButtons(m, overPad) {
     const one = (v, role, icon) => {
       const st = m.s(role);
-      if (!st) return "";
+      if (!st || this._bare.has(v)) return "";
       const on = bmIsOn(st);
       // A siren whose state the camera does not report (unknown) can still be sounded
       const off = v === "siren" ? st.state === "unavailable" : bmGone(st);
@@ -1025,10 +1072,13 @@ class BabyMonitorCard extends RcCard {
     const m = this._items;
     if (!m) return;
     const b = ev.composedPath().find((n) => n.dataset?.v);
+    // The tap that brings the faded controls back does nothing else; a second one right after still zooms in
+    const revealed = !!this._idle?.revealed && !!ev.detail && this._videoMode(m) !== "none";
     if (!b) {
-      if (this._videoMode(m) !== "none") this._tapPicture(ev);
+      if (this._videoMode(m) !== "none") this._tapPicture(ev, revealed);
       return;
     }
+    if (revealed) return;
     ev.stopPropagation();
     const v = b.dataset.v;
     if (v === "move") {
@@ -1061,7 +1111,7 @@ class BabyMonitorCard extends RcCard {
 
   // A tap on the picture: fullscreen and back; a double tap zooms in on that point, and back. A tap waits a moment for
   // a second one; assistive tools (no pointer: detail 0) do not.
-  _tapPicture(ev) {
+  _tapPicture(ev, revealed = false) {
     if (!ev.detail || !this._pic) return this._toggleFull();
     // The end of a pinch or of a drag, not a tap
     if (this._pic.moved) return;
@@ -1071,7 +1121,7 @@ class BabyMonitorCard extends RcCard {
     } else
       this._tap = setTimeout(() => {
         this._tap = null;
-        this._toggleFull();
+        if (!revealed) this._toggleFull();
       }, BM_DOUBLE_TAP_MS);
   }
 
@@ -1148,12 +1198,15 @@ class BabyMonitorCard extends RcCard {
       this._pseudo = !(vid?.requestFullscreen && document.fullscreenEnabled);
       if (!this._pseudo) await vid.requestFullscreen().catch(() => (this._pseudo = true));
       this._wake(true);
+      this._fullQuality(true);
     } else {
       if (document.fullscreenElement) await document.exitFullscreen?.().catch(() => {});
       this._full = false;
       this._pseudo = false;
       this._wake(false);
+      this._fullQuality(false);
     }
+    this._idle?.wake();
     this._sig = null;
     this._render();
   }
@@ -1360,6 +1413,11 @@ class BabyMonitorCard extends RcCard {
     .vph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
            color: #b4b2a9; font-size: 13px; cursor: default; }
     .vph ha-icon { --mdc-icon-size: 36px; }
+    /* overlay_timeout: everything over the video fades out, but a motion or a sound heard; it cannot be pressed then */
+    .lbl, .vtl .seg, .pad, .presetsel, .vfb { transition: opacity .3s; }
+    .vid[idle] :is(.lbl:not(:has(.mot, .snd)), .vtl .seg, .vtr, .vbr, .pad, .presetsel, .vfb, .unzoom) { opacity: 0; }
+    .vid[locked] :is(.vtl .seg, .vtr, .vbr, .pad, .presetsel, .vfb, .unzoom) { pointer-events: none; }
+    .vid.full[idle] { cursor: none; }
     .gl.show { padding: 5px 12px; font-size: 12px; cursor: pointer; }
     /* The zoom level, top left (under the preset list when it shows): a tap goes back to the whole picture */
     .unzoom { position: absolute; top: 8px; left: 8px; height: 30px; min-width: 46px; justify-content: center; padding: 0 8px; font-size: 13px; font-weight: 500;
@@ -1534,12 +1592,26 @@ const bmSchema = (booleans) => (lang) => [
     name: "illustration_theme",
     selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: rcT(BM_I18N, lang, `ed_theme_${value}`) })) } },
   },
+  {
+    name: "fullscreen_quality",
+    selector: {
+      select: {
+        mode: "dropdown",
+        options: [
+          { value: "hd", label: "HD" },
+          { value: "sd", label: "SD" },
+          { value: "same", label: rcT(BM_I18N, lang, "ed_fullscreen_same") },
+        ],
+      },
+    },
+  },
+  { name: "overlay_timeout", selector: { number: { min: 0, max: 300, step: 1, unit_of_measurement: "s", mode: "box" } } },
   { name: "night_start", selector: { time: {} } },
   { name: "noise_threshold", selector: { number: { min: 20, max: 120, step: 1, unit_of_measurement: "dB", mode: "box" } } },
   ...rcAdvanced(BM_I18N, lang, "entities", "ideal_temperature", "ideal_humidity", "language"),
 ];
 
-const BM_HELPERS = ["device", "title", "live", "night_start", "noise_threshold", "zoom", "entities", "ideal_temperature", "ideal_humidity", "language"];
+const BM_HELPERS = ["device", "title", "live", "fullscreen_quality", "overlay_timeout", "night_start", "noise_threshold", "zoom", "entities", "ideal_temperature", "ideal_humidity", "language"];
 
 const BabyMonitorCardEditor = rcEditor({
   card: BabyMonitorCard,

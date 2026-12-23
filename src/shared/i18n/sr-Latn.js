@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Okretanje i naginjanje",
     connecting: "Povezivanje…",
     retry: "Pokušaj ponovo",
+    ed_fullscreen_quality: "Kvalitet preko celog ekrana",
+    ed_fullscreen_quality_helper: "Kvalitet kamere preko celog ekrana, za sve koji je gledaju; po izlasku se vraća prethodni",
+    ed_fullscreen_same: "Kao na kartici",
+    ed_overlay_timeout: "Sakrij kontrole posle",
+    ed_overlay_timeout_helper: "Sekunde bez dodira i pomeranja miša dok se naziv i dugmad na slici ne sakriju (0: nikad)",
   },
 };

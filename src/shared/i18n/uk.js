@@ -125,5 +125,10 @@ export default {
     ed_ptz: "Поворот і нахил",
     connecting: "Підключення…",
     retry: "Повторити",
+    ed_fullscreen_quality: "Якість на весь екран",
+    ed_fullscreen_quality_helper: "Якість камери на весь екран, для всіх глядачів; після виходу повертається попередня",
+    ed_fullscreen_same: "Як у картці",
+    ed_overlay_timeout: "Ховати елементи через",
+    ed_overlay_timeout_helper: "Секунди без дотиків і рухів миші, після яких назва й кнопки на зображенні зникають (0: ніколи)",
   },
 };
