@@ -113,6 +113,7 @@ export default {
     pip: "Bild-i-bild",
     details: "Detaljer",
     fullscreen: "Helskärm",
+    zoom_reset: "Tillbaka till hela bilden",
     ptz: "Panorera och luta",
     ptz_up: "Upp",
     ptz_down: "Ner",

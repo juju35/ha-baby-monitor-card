@@ -113,6 +113,7 @@ export default {
     pip: "Obraz v obraze",
     details: "Podrobnosti",
     fullscreen: "Celá obrazovka",
+    zoom_reset: "Zpět na celý obraz",
     ptz: "Otáčení a naklápění",
     ptz_up: "Nahoru",
     ptz_down: "Dolů",

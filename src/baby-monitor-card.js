@@ -395,6 +395,8 @@ class BabyMonitorCard extends RcCard {
     document.removeEventListener("fullscreenchange", this._onFsChange);
     window.removeEventListener("keydown", this._onEscape);
     this._stopRepeat();
+    this._dropTap();
+    if (this._pic?.k > 1) this._pic.reset();
     this._wake(false);
     // Left (another view, a conditional card hidden): the stream stops, the fullscreen ends.
     this._full = false;
@@ -747,11 +749,24 @@ class BabyMonitorCard extends RcCard {
     const focusKey = active?.dataset?.k ?? active?.dataset?.v;
     if (!this._skel) {
       root.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-        <ha-card><div class="top"></div><div class="vid" tabindex="-1"><div class="vs"></div><div class="vctl"></div></div><div class="rest"></div></ha-card>`;
+        <ha-card><div class="top"></div><div class="vid" tabindex="-1"><div class="vs"></div><div class="vctl"></div><button class="gl unzoom" data-v="unzoom" hidden></button></div><div class="rest"></div></ha-card>`;
       const q = (sel) => root.querySelector(sel);
       this._skel = { card: q("ha-card"), top: q(".top"), vid: q(".vid"), vs: q(".vs"), vctl: q(".vctl"), rest: q(".rest") };
       this._streamKey = null;
       const vid = this._skel.vid;
+      const badge = q(".unzoom");
+      this._pic = new BmVideoZoom(vid, this._skel.vs, {
+        full: () => this._full,
+        shows: () => !!this._items && this._videoMode(this._items) !== "none",
+        changed: (k) => {
+          badge.hidden = k === 1;
+          badge.textContent = `${k.toLocaleString(this._lang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×`;
+          badge.title = this._t("zoom_reset");
+          badge.setAttribute("aria-label", badge.title);
+        },
+        // A drag or a pinch right after a tap: no fullscreen under the finger
+        gesture: () => this._dropTap(),
+      });
       vid.addEventListener("click", (ev) => this._onVideoClick(ev));
       vid.addEventListener("pointerdown", (ev) => this._onPtzDown(ev));
       vid.addEventListener("keydown", (ev) => this._onVideoKey(ev));
@@ -815,6 +830,8 @@ class BabyMonitorCard extends RcCard {
     const cam = m.s("camera");
     const mode = this._videoMode(m);
     const key = mode === "none" ? "none" : `${mode}:${cam.entity_id}:${m.s("quality")?.state ?? ""}`;
+    // Nothing to see any more (offline, privacy): the whole picture when it comes back
+    if (mode === "none" && this._pic?.k > 1) this._pic.reset();
     if (key !== this._streamKey) {
       this._dropStream();
       this._streamKey = key;
@@ -826,6 +843,7 @@ class BabyMonitorCard extends RcCard {
         // Still (or live while the player loads): the camera's picture.
         this._still = document.createElement("img");
         this._still.alt = "";
+        this._still.draggable = false; // dragged with the mouse once zoomed: moved, not carried away
         vs.appendChild(this._still);
         if (mode === "live")
           bmLoadStream(cam.entity_id)
@@ -1008,8 +1026,7 @@ class BabyMonitorCard extends RcCard {
     if (!m) return;
     const b = ev.composedPath().find((n) => n.dataset?.v);
     if (!b) {
-      // A tap on the picture: fullscreen and back.
-      if (this._videoMode(m) !== "none") this._toggleFull();
+      if (this._videoMode(m) !== "none") this._tapPicture(ev);
       return;
     }
     ev.stopPropagation();
@@ -1020,6 +1037,7 @@ class BabyMonitorCard extends RcCard {
       return;
     }
     if (v === "preset") return;
+    if (v === "unzoom") return this._pic.reset();
     if (v === "sound") this._muted = this._muted === false;
     else if (v === "quality") this._setQuality(m, b.dataset.quality);
     else if (v === "pip") this._pip();
@@ -1039,6 +1057,27 @@ class BabyMonitorCard extends RcCard {
     } else if (v === "siren_no") this._askSiren(false);
     this._sig = null;
     this._render();
+  }
+
+  // A tap on the picture: fullscreen and back; a double tap zooms in on that point, and back. A tap waits a moment for
+  // a second one; assistive tools (no pointer: detail 0) do not.
+  _tapPicture(ev) {
+    if (!ev.detail || !this._pic) return this._toggleFull();
+    // The end of a pinch or of a drag, not a tap
+    if (this._pic.moved) return;
+    if (this._tap) {
+      this._dropTap();
+      this._pic.toggle(ev.clientX, ev.clientY);
+    } else
+      this._tap = setTimeout(() => {
+        this._tap = null;
+        this._toggleFull();
+      }, BM_DOUBLE_TAP_MS);
+  }
+
+  _dropTap() {
+    clearTimeout(this._tap);
+    this._tap = null;
   }
 
   // A preset chosen: the camera goes there; the list shows its placeholder again.
@@ -1099,6 +1138,10 @@ class BabyMonitorCard extends RcCard {
 
   // Fullscreen: the browser's own on the video, else (iPhone) the video covering the screen; the screen stays awake.
   async _toggleFull(on = !this._full) {
+    // Escape or the button right after a tap: that tap does not turn it round again
+    this._dropTap();
+    // Fullscreen, in and out, starts from the whole picture
+    if (this._pic?.k > 1) this._pic.reset();
     const vid = this._skel?.vid;
     if (on) {
       this._full = true;
@@ -1229,6 +1272,13 @@ class BabyMonitorCard extends RcCard {
     .vs > img { object-fit: cover; }
     .vid.full, .vid:fullscreen { aspect-ratio: auto; border-radius: 0; background: #000; cursor: default; }
     .vid.full .vs > img { object-fit: contain; }
+    /* Zoomed: the picture alone is scaled, under the controls. One finger scrolls the page until then. */
+    .vid { touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    .vid[zoomed] { touch-action: none; cursor: grab; }
+    .vid[zoomed]:active { cursor: grabbing; }
+    .vid > .vs { transform-origin: 0 0; }
+    .vid[zoom-ease] > .vs { transition: transform .2s ease-out; }
+    @media (prefers-reduced-motion: reduce) { .vid[zoom-ease] > .vs { transition: none; } }
     .vs > bm-camera-stream > * { display: block; width: 100%; height: 100%; --video-max-height: 100%; }
     .vid.pseudo { position: fixed; inset: 0; z-index: 9999; margin: 0; }
     .vid.pseudo:popover-open { width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; color: inherit; }
@@ -1311,6 +1361,13 @@ class BabyMonitorCard extends RcCard {
            color: #b4b2a9; font-size: 13px; cursor: default; }
     .vph ha-icon { --mdc-icon-size: 36px; }
     .gl.show { padding: 5px 12px; font-size: 12px; cursor: pointer; }
+    /* The zoom level, top left (under the preset list when it shows): a tap goes back to the whole picture */
+    .unzoom { position: absolute; top: 8px; left: 8px; height: 30px; min-width: 46px; justify-content: center; padding: 0 8px; font-size: 13px; font-weight: 500;
+              font-variant-numeric: tabular-nums; cursor: pointer; }
+    .unzoom[hidden] { display: none; }
+    .vctl:has(.presetsel) + .unzoom { top: 44px; }
+    .vid.full .unzoom { top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); height: 40px; font-size: 15px; }
+    .vid.full .vctl:has(.presetsel) + .unzoom { top: calc(max(16px, env(safe-area-inset-top)) + 38px); }
     /* The round pan / tilt pad, bottom right, light enough to see through. */
     .pad { position: absolute; right: 8px; bottom: 44px; width: 108px; height: 108px; border-radius: 50%;
            background: rgba(20,20,30,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); backdrop-filter: blur(3px); }
@@ -1595,6 +1652,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const states = Object.values(m.roles).map((id) => [id, this._hass.states[id]?.state, this._hass.states[id]?.last_changed]);
     if (!this._changed(["mini", states, m.status, m.ribbon, m.night?.cries, m.night?.asleep, this._hist?.at, night, dark])) return;
     // The compact view takes the whole card: the full card's parts (and its stream) are rebuilt when zoomed in again.
+    this._dropTap();
     this._skel = null;
     this._dropStream();
     const c = this._config;

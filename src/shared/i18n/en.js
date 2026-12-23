@@ -113,6 +113,7 @@ export default {
     pip: "Picture in picture",
     details: "Details",
     fullscreen: "Fullscreen",
+    zoom_reset: "Back to the whole image",
     ptz: "Pan and tilt",
     ptz_up: "Up",
     ptz_down: "Down",

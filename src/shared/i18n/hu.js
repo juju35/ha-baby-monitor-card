@@ -113,6 +113,7 @@ export default {
     pip: "Kép a képben",
     details: "Részletek",
     fullscreen: "Teljes képernyő",
+    zoom_reset: "Vissza a teljes képhez",
     ptz: "Forgatás és döntés",
     ptz_up: "Fel",
     ptz_down: "Le",

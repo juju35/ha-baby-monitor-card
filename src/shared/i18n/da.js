@@ -113,6 +113,7 @@ export default {
     pip: "Billede i billede",
     details: "Detaljer",
     fullscreen: "Fuld skærm",
+    zoom_reset: "Tilbage til hele billedet",
     ptz: "Panorering og vipning",
     ptz_up: "Op",
     ptz_down: "Ned",

@@ -113,6 +113,7 @@ export default {
     pip: "Attēls attēlā",
     details: "Sīkāka informācija",
     fullscreen: "Pilnekrāns",
+    zoom_reset: "Atpakaļ uz visu attēlu",
     ptz: "Pagriešana un noliekšana",
     ptz_up: "Uz augšu",
     ptz_down: "Uz leju",

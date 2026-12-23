@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 - 2026-12-23
+
+### Features
+- Zoom in on the picture, as on ha-camera, in the card, the unfolded mini card and fullscreen: pinch with two fingers or on a trackpad, or double-tap a point for 2.5×, up to 5×. One finger or the mouse moves the picture (past its top or bottom, the finger scrolls the page), the mouse wheel zooms in fullscreen, and the zoom level at the top left goes back to the whole picture, as does going fullscreen or leaving it (juju35/ha-camera#145).
+- A single tap still opens and leaves fullscreen, after a short wait (0.28 s) for a second tap.
+
 ## 1.6.6 - 2026-12-19
 
 ### Fixes
