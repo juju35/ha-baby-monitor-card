@@ -113,6 +113,7 @@ export default {
     pip: "Beeld in beeld",
     details: "Details",
     fullscreen: "Volledig scherm",
+    zoom_reset: "Terug naar het volledige beeld",
     ptz: "Draaien en kantelen",
     ptz_up: "Omhoog",
     ptz_down: "Omlaag",

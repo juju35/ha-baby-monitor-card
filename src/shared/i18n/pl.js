@@ -113,6 +113,7 @@ export default {
     pip: "Obraz w obrazie",
     details: "Szczegóły",
     fullscreen: "Pełny ekran",
+    zoom_reset: "Wróć do całego obrazu",
     ptz: "Obrót i pochylenie",
     ptz_up: "W górę",
     ptz_down: "W dół",

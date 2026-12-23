@@ -113,6 +113,7 @@ export default {
     pip: "Slika u slici",
     details: "Detalji",
     fullscreen: "Ceo ekran",
+    zoom_reset: "Nazad na celu sliku",
     ptz: "Okretanje i naginjanje",
     ptz_up: "Gore",
     ptz_down: "Dole",

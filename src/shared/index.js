@@ -10,3 +10,4 @@ import "./helpers.js";
 import "./base-card.js";
 import "./mini-cards.js";
 import "./common-styles.js";
+import "./video-zoom.js";

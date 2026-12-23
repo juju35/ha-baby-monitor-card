@@ -113,6 +113,7 @@ export default {
     pip: "Imagine în imagine",
     details: "Detalii",
     fullscreen: "Ecran complet",
+    zoom_reset: "Înapoi la imaginea întreagă",
     ptz: "Rotire și înclinare",
     ptz_up: "Sus",
     ptz_down: "Jos",

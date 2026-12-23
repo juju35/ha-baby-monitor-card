@@ -180,6 +180,12 @@ export const shoot = async ({ prefix, tag, shots, setup, icons = [], ws = "" }) 
     const page = await openPage(browser, { theme: s.theme, width, icons: iconMap, label: `${prefix}-${s.file}`, ws });
     await mountCard(page, { tag, hass, config, dark: s.theme === "dark", open });
     await page.waitForTimeout(400);
+    // `doubleTap`: a point of the video, as fractions of its size
+    if (s.doubleTap) {
+      const b = await page.locator(".vid").boundingBox();
+      await page.mouse.dblclick(b.x + b.width * s.doubleTap[0], b.y + b.height * s.doubleTap[1]);
+      await page.waitForTimeout(300);
+    }
     const out = `screenshots/${prefix}-${s.file}.png`;
     const png = await page.screenshot({ clip: await cardClip(page, width), animations: "disabled" });
     console.log(`${out}${(await writeIfChanged(page, `${root}${out}`, png)) ? "" : " (unchanged)"}`);
