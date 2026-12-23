@@ -386,7 +386,7 @@ export class BmRecordings extends HTMLElement {
       <div class="stage"><div class="screen"><video playsinline preload="metadata"></video><div class="when"></div><div class="hint"></div><button class="big" data-act="play" title="${t('rec_play')}" aria-label="${t('rec_play')}"><ha-icon icon="mdi:play"></ha-icon></button></div>
       <div class="seek"><span class="pos"></span><input type="range" min="0" max="1" step="0.1" value="0" aria-label="${t('rec_position')}"><span class="len"></span></div>
       <div class="ctl">${btn('play', 'mdi:play', 'rec_play')}${btn('sound', 'mdi:volume-high', 'rec_sound')}<button data-act="speed" title="${t('rec_speed')}"></button><button data-act="zoom" title="${t('rec_zoom')}"></button><span class="gap"></span>
-      ${btn('fav', 'mdi:star-outline', 'rec_fav')}${btn('shot', 'mdi:camera-outline', 'rec_picture')}<a class="dl" title="${t('rec_download')}" aria-label="${t('rec_download')}"><ha-icon icon="mdi:download"></ha-icon></a>${btn('full', 'mdi:fullscreen', 'rec_fullscreen')}<button data-act="live"><ha-icon icon="mdi:cctv"></ha-icon><span class="lbl">${t('rec_live')}</span></button></div></div>
+      ${btn('fav', 'mdi:star-outline', 'rec_fav')}${btn('shot', 'mdi:camera-outline', 'rec_picture')}<a class="dl" title="${t('rec_download')}" aria-label="${t('rec_download')}"><ha-icon icon="mdi:download"></ha-icon></a>${btn('full', 'mdi:fullscreen', 'rec_fullscreen')}<button data-act="live" title="${t('rec_live')}" aria-label="${t('rec_live')}"><ha-icon icon="mdi:cctv"></ha-icon><span class="lbl">${t('rec_live')}</span></button></div></div>
       <div class="day" role="presentation"></div><div class="hours"></div><div class="strip"></div>`;
     this._video = this._q('video');
     this._drawn = {};
