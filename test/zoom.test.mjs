@@ -102,6 +102,23 @@ test("video zoom: double tap, drag, slow pinch, tap, badge", { skip: !browser &&
   await page.waitForTimeout(400);
   z = await zoom();
   assert.deepEqual([z.full, z.covered], [false, true]);
+  // Pressed near the edge, let go outside: back over the picture, no button held, it does not follow the mouse
+  await page.mouse.move(r.x + 3, cy);
+  await page.mouse.down();
+  await page.mouse.move(r.x - 12, cy);
+  await page.mouse.up();
+  const before = await zoom();
+  await page.mouse.move(cx, cy);
+  await page.mouse.move(cx + 80, cy + 20, { steps: 4 });
+  assert.deepEqual(await zoom(), before);
+  // A tap to leave fullscreen, then Escape before it counts: out, and not in again
+  await page.mouse.click(cx, cy);
+  await page.waitForTimeout(400);
+  assert.equal((await zoom()).full, true);
+  await page.mouse.click(400, 400);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  assert.equal((await zoom()).full, false);
   // The camera gone: the whole picture when it comes back
   await page.evaluate(() => {
     const id = el._items.roles.camera;

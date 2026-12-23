@@ -77,6 +77,11 @@ export class BmVideoZoom {
   _move(ev) {
     const p = this._pts.get(ev.pointerId);
     if (!p) return;
+    // Let go outside, its release never came here: back over the image with no button held, it is not dragged
+    if (ev.pointerType === "mouse" && !ev.buttons) {
+      this._up(ev);
+      return;
+    }
     const dx = ev.clientX - p.x;
     const dy = ev.clientY - p.y;
     if (this._pts.size === 1) {

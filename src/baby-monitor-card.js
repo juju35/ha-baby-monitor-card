@@ -1138,6 +1138,8 @@ class BabyMonitorCard extends RcCard {
 
   // Fullscreen: the browser's own on the video, else (iPhone) the video covering the screen; the screen stays awake.
   async _toggleFull(on = !this._full) {
+    // Escape or the button right after a tap: that tap does not turn it round again
+    this._dropTap();
     const vid = this._skel?.vid;
     if (on) {
       this._full = true;
@@ -1648,6 +1650,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const states = Object.values(m.roles).map((id) => [id, this._hass.states[id]?.state, this._hass.states[id]?.last_changed]);
     if (!this._changed(["mini", states, m.status, m.ribbon, m.night?.cries, m.night?.asleep, this._hist?.at, night, dark])) return;
     // The compact view takes the whole card: the full card's parts (and its stream) are rebuilt when zoomed in again.
+    this._dropTap();
     this._skel = null;
     this._dropStream();
     const c = this._config;
