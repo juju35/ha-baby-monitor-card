@@ -136,6 +136,7 @@ ideal_temperature: [19, 21]
 | `fullscreen_quality` | string | `hd` | Both: the stream quality in fullscreen (`same`: unchanged). `hd` or `sd` sets the camera's own **Stream quality** select (Tapo Cameras) for the time of the fullscreen, so for every viewer, then puts it back. The HD / SD switch in fullscreen works the same way: the quality from before comes back on the way out; the header's switch sets it for good |
 | `overlay_timeout` | number | `0` | Both: seconds without a touch, a mouse move or a key before the label and the buttons over the video fade out, in the card as in fullscreen (`0`: never). The next touch brings them back, and does nothing else; a motion or a sound heard stays shown. The compact view keeps its own |
 | `hide_overlay` | list | — | Both, YAML only: what to leave out of the video — `live`, `quality` (HD / SD in fullscreen), `sound`, `pip`, `details`, `full`, `ptz`, `preset`, `light`, `track`, `siren`. The compact view keeps its own buttons |
+| `recordings` | string or map | found with Tapo Cameras | Both: where the camera's [recordings](#recordings) are — a folder of Home Assistant's media (`/media/nursery`), or (YAML only) `{ path, day_format, file_format, autoplay, thumbnails }`; `false` for none |
 | `show_tonight` | boolean | `true` | Both: the night strip in the Tonight section |
 | `illustration` | boolean | `true` | Both: the illustrated nursery (a plain header otherwise) |
 | `illustration_theme` | string | `auto` | Both: `auto` (the Home Assistant theme: dark is night), `day` or `night` |
@@ -146,6 +147,25 @@ ideal_temperature: [19, 21]
 | `ideal_humidity` | list | `[40, 60]` | Advanced (YAML only): `[min, max]` |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
 | `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |
+
+### Recordings
+
+A **Recordings** section, folded at the foot of the card, plays the camera's recordings on a timeline, as [ha-camera](https://github.com/juju35/ha-camera) does: the day, its 24 hours with a block per recording (a tap plays that moment), and the recordings side by side; play / pause, position, speed, zoom, sound, a picture of the moment, download, fullscreen, **Live** to go back to the camera, and favourites kept with your Home Assistant user. Nothing is asked before it is unfolded, and no video is loaded before it is chosen.
+
+With **Tapo Cameras** ([ha-tapo](https://github.com/juju35/ha-tapo), in a version that lists the recordings) and an SD card in the camera, it is found by itself. Otherwise, give the folder where your recordings are written:
+
+```yaml
+type: custom:baby-monitor-card
+device: 0123456789abcdef0123456789abcdef
+recordings:
+  path: /media/nursery             # or a media-source://… address
+  day_format: DD-MM-YYYY           # only when the days are not read right
+  file_format: HH-mm-ss_HH-mm-ss   # the start, then the end
+  autoplay: true                   # play a recording as soon as it is chosen
+  thumbnails: false                # the first picture of each one, read from the videos on screen
+```
+
+The days and the hours are read from the names: folders like `2026-12-23` or `2026/12/23`, files like `10-15-00_10-16-02.mp4` or `2026-12-23_10-15-00.mp4`. A picture with the same start next to a recording is its thumbnail.
 
 ## Screenshots
 
@@ -163,6 +183,10 @@ ideal_temperature: [19, 21]
 |---|---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-tonight.png" alt="Tonight" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-ptz.png" alt="Pan and tilt" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-narrow.png" alt="Narrow" width="300"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-tonight-dark.png" alt="Tonight, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-ptz-dark.png" alt="Pan and tilt, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-narrow-dark.png" alt="Narrow, dark" width="300"> |
+
+| Recordings | Recordings, dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-recordings.png" alt="The recordings on a timeline" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-recordings-dark.png" alt="The recordings on a timeline, dark" width="400"> |
 
 | Zoomed in | Zoomed in, dark |
 |---|---|

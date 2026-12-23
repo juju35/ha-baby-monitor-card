@@ -51,7 +51,20 @@ export const pageScript = (scene) => `(() => {
     static now() { return N; }
   };
   const H = { "binary_sensor.nursery_baby_cry": ${JSON.stringify(cryHistory(scene))}, "sensor.nursery_sound_level": ${JSON.stringify(soundHistory(scene))} };
-  window.__ws = async (msg) => Object.fromEntries((msg.entity_ids || []).filter((id) => H[id]).map((id) => [id, H[id]]));
+  // A media folder per day, a recording and its picture (the nursery, the baby stirring) for each noise of the night
+  const media = (msg) => {
+    const root = "media-source://media_source/local/nursery";
+    if (msg.type === "media_source/resolve_media") {
+      const x = 62 + (Number(msg.media_content_id.slice(-6, -4)) * 5) % 26;
+      return { url: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#3c4650"/><rect x="34" y="30" width="92" height="50" rx="5" fill="#8d99a5"/><rect x="40" y="36" width="80" height="38" rx="3" fill="#c5ced6"/><ellipse cx="' + (x + 16) + '" cy="56" rx="20" ry="10" fill="#9fb0be"/><circle cx="' + x + '" cy="53" r="8" fill="#e6d3c6"/><g stroke="#77838f" stroke-width="2"><path d="M46 30V80M60 30V80M100 30V80M114 30V80"/></g></svg>') };
+    }
+    if (msg.media_content_id === root) {
+      const day = (i) => new R(N - i * 864e5).toISOString().slice(0, 10);
+      return { children: [0, 1, 2, 3].map((i) => ({ title: day(i), media_content_id: root + "/" + day(i), can_expand: true, media_class: "directory" })) };
+    }
+    return { children: ["00-08-10_00-09-00", "00-21-30_00-23-45", "00-42-00_00-42-40", "01-12-20_01-16-05", "01-44-05_01-44-55"].flatMap((f) => [["mp4", "video"], ["jpg", "image"]].map(([ext, kind]) => ({ title: f + "." + ext, media_content_id: msg.media_content_id + "/" + f + "." + ext, can_play: true, media_class: kind }))) };
+  };
+  window.__ws = async (msg) => msg.type?.startsWith("media_source/") ? media(msg) : msg.type?.startsWith("frontend/") ? { value: null } : Object.fromEntries((msg.entity_ids || []).filter((id) => H[id]).map((id) => [id, H[id]]));
 })();`;
 
 // The camera's still: a crib in night vision (grey), or by day.

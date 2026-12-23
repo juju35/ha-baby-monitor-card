@@ -92,10 +92,10 @@ No capture that serves no purpose: every file in `screenshots/` is shown in the 
 ## Camera features and fixes — three repos, one behavior
 **ha-camera**, **ha-baby-monitor-card** and **ha-second-home** each have their own camera view, and they must behave alike.
 Any feature or bug fix on the camera view (streams, fullscreen, zoom, controls over the image, gestures, pan & tilt, sound,
-picture in picture) made in one of them is carried over to the other two **in the same session, without being asked**:
-- **ha-camera**: the card and the Cameras panel: a grid of live streams, fullscreen, pan & tilt — `src/home-camera-card/` (`card.js`, `tile-zoom.js`, `tile-idle.js`, `player-popup.js`)
-- **ha-baby-monitor-card** (this repo): one camera, live, with fullscreen and pan / tilt; the camera's own quality select — `src/baby-monitor-card.js`, `src/shared/video-zoom.js`, `src/shared/video-idle.js`
-- **ha-second-home**: the cameras of the panel's Security card: still pictures refreshed every 10 s, no live stream nor fullscreen (Home Assistant's dialog plays them) — `src/second-home-panel/` (`camera-zoom.js`, `panel.js`, `tabs.js`)
+picture in picture, recordings timeline) made in one of them is carried over to the other two **in the same session, without being asked**:
+- **ha-camera**: the card and the Cameras panel: a grid of live streams, fullscreen, pan & tilt — `src/home-camera-card/` (`card.js`, `tile-zoom.js`, `tile-idle.js`, `player-popup.js`, `recordings.js`, `recordings-source.js`)
+- **ha-baby-monitor-card** (this repo): one camera, live, with fullscreen and pan / tilt; the camera's own quality select — `src/baby-monitor-card.js`, `src/shared/video-zoom.js`, `src/shared/video-idle.js`, `src/shared/recordings.js`, `src/shared/recordings-source.js`
+- **ha-second-home**: the cameras of the panel's Security card: still pictures refreshed every 10 s, no live stream nor fullscreen (Home Assistant's dialog plays them) — `src/second-home-panel/` (`camera-zoom.js`, `panel.js`, `tabs.js`, `recordings.js`, `recordings-source.js`)
 
 1. Before coding, look for the same code or the same bug in the other two (attach or clone `juju35/<repo>` when it is missing).
 2. Port what makes sense there, adapted to what the repo has: same option names, defaults, gestures and wording. The code is

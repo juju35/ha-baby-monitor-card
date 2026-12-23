@@ -12,3 +12,5 @@ import "./mini-cards.js";
 import "./common-styles.js";
 import "./video-zoom.js";
 import "./video-idle.js";
+import "./recordings-source.js";
+import "./recordings.js";

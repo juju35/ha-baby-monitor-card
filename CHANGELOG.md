@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **Recordings on a timeline**, in a section at the foot of the card: the 24 hours of the day with a block per recording, a tap playing that moment, and the recordings side by side; previous and next day, play / pause, position, speed, zoom, sound, picture, download, fullscreen, back to live, and favourites kept with the Home Assistant user (juju35/ha-camera#151).
+- `recordings` (YAML and visual editor): the folder of the camera's recordings in Home Assistant's media, with `day_format`, `file_format`, `autoplay` and `thumbnails` in YAML; `false` for none. The SD card of a Tapo Cameras (ha-tapo) camera is found by itself (juju35/ha-camera#151).
+
 ## 1.8.0 - 2026-12-23
 
 ### Features
