@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0 - 2026-12-24
+
+### Features
+
+- The header shows a real nursery behind the picture, with its cot, the same as in the other ha-* cards, instead of a kids' room with bunk beds.
+
 ## 1.10.0 - 2026-12-24
 
 ### Features
