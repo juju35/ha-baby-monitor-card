@@ -4,10 +4,12 @@
 
 ### Features
 
-- The header puts the baby first: the crib drawn large, the baby asleep, stirring or in tears, in front of a quiet nursery. It
-  was a small crib under a mobile.
-- Each alert has its own picture: a covered face, an empty crib, the baby standing at the rail when the fence is crossed.
-  Privacy and offline: the crib barely visible, with their sign.
+- The header puts the baby first, large, in front of a quiet nursery: asleep, or in tears with sound waves. It was a small crib under
+  a mobile.
+- `illustration_style` (YAML and visual editor) picks its picture: `monitor` (default), the parent's unit with the baby on its screen
+  and the level of the sound in its lights; `crib`, the bed seen from above; `bassinet`; `portrait`, the baby close up.
+- Each alert has its own picture, whatever the style: a covered face, an empty bed, the baby awake at the fence. Privacy and
+  offline: a dark screen, or the picture barely visible, with their sign.
 
 ### Fixes
 

@@ -175,7 +175,7 @@ test("crying: red pill, how long, waves in the scene", async () => {
   const h = html(card);
   assert.equal(cls(card), "lvl-alert st-crying");
   assert.match(h, /<div class="subt">Crying for 3 min<\/div>/);
-  assert.match(h, /class="waves"><path [^>]*stroke="#e53935"/);
+  assert.match(h, /class="waves">[\s\S]*?stroke="#e53935"/);
   // The picture's label, as ha-camera-card's: the crying baby, amber and pulsing, after Live
   assert.match(h, /<span class="lt">Live<\/span><span class="snd" role="img" aria-label="Crying"><ha-icon icon="mdi:baby-face-outline">/);
   // A motion: its icon too, before the sound
@@ -518,13 +518,34 @@ test("visual editor: schema and labels set again once the language's translation
   }
 });
 
-test("the header's picture follows the status", async () => {
-  const draw = (status, more = {}) => bm.nurseryScene(bm.scenePalette(bm.WALLS.main, false), { status, light: false, side: false, short: false, loop: 0, ...more });
-  assert.match(draw("calm"), />z<\/text>/);
-  assert.doesNotMatch(draw("calm"), /class="waves"|<animate/);
-  assert.match(draw("leave"), /cx="268" cy="46" r="14" fill="none"/, "an empty place");
-  assert.match(draw("fence"), /M240 38H392/, "the fence line at the rail");
-  assert.notEqual(draw("face"), draw("calm"));
-  assert.notEqual(draw("privacy"), draw("offline"));
-  assert.match(draw("crying", { loop: 6 }), /class="mobile">[\s\S]*dur="1\.5s"/, "the mobile shakes");
+test("the header's picture follows the status, in each of its styles", async () => {
+  const draw = (style, status, more = {}) => bm.nurseryScene(bm.scenePalette(bm.WALLS.main, false), { status, style, light: false, side: false, short: false, loop: 0, ...more });
+  assert.deepEqual(json(bm.BM_PICTURES), ["monitor", "crib", "bassinet", "portrait"]);
+  for (const style of bm.BM_PICTURES) {
+    assert.match(draw(style, "calm"), />z<\/text>/, style);
+    assert.match(draw(style, "calm"), /class="face asleep"/, style);
+    assert.doesNotMatch(draw(style, "calm"), /class="waves"|<animate/, style);
+    assert.match(draw(style, "crying"), /class="face crying"[\s\S]*class="waves"/, style);
+    assert.match(draw(style, "noise"), /class="waves"/, style);
+    assert.match(draw(style, "leave"), /class="gone"/, `${style}: an empty place`);
+    assert.doesNotMatch(draw(style, "leave"), /class="face/, style);
+    assert.doesNotMatch(draw(style, "face"), /class="face/, `${style}: the face is covered`);
+    assert.match(draw(style, "fence"), /class="face awake"[\s\S]*class="fence"/, `${style}: the fence line`);
+    for (const alert of ["face", "leave", "fence"]) assert.match(draw(style, alert), /class="warn"/, `${style} ${alert}`);
+    assert.notEqual(draw(style, "privacy"), draw(style, "offline"), style);
+    assert.notEqual(draw(style, "calm", { short: true }), draw(style, "calm"), style);
+    assert.match(draw(style, "crying", { loop: 6 }), /<animate /, style);
+  }
+  const plain = (svg) => svg.replace(/sc-\w+/g, "id");
+  assert.equal(plain(draw("unknown", "calm")), plain(draw("monitor", "calm")));
+});
+
+test("illustration_style: the monitor's screen by default, the picture chosen, on both cards", async () => {
+  const scene = (card) => html(card).match(/<div class="scene"[\s\S]*?<\/svg><\/div>/)[0];
+  for (const tag of ["baby-monitor-card", "baby-monitor-mini-card"]) {
+    const [none, ...others] = await Promise.all([{}, { illustration_style: "monitor" }, { illustration_style: "nope" }, { illustration_style: "crib" }].map(async (o) => scene(await make(tag, { ...C840, ...o }))));
+    assert.equal(others[0], none, tag);
+    assert.equal(others[1], none, tag);
+    assert.notEqual(others[2], none, tag);
+  }
 });

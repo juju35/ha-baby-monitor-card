@@ -1,6 +1,6 @@
 /**
  * baby-monitor-card / baby-monitor-mini-card: a baby monitor of any integration on one card. The nursery drawn in the
- * header (the mobile, the crib, the night light, the sound waves), the live video, the room's climate against its ideal
+ * header (the baby on the monitor, in its crib, in a bassinet or close up, the night light, the sound waves), the live video, the room's climate against its ideal
  * range, the sound of the last hour as a ribbon, the actions (night light, lullaby, mute) and the night so far.
  * https://github.com/juju35/ha-baby-monitor-card
  */
@@ -8,7 +8,7 @@
 // How often the history behind the sound ribbon and the night is fetched again (ms), besides each change of the
 // crying, sound and sleep sensors.
 const BM_REFRESH = 60 * 1000;
-// One loop of the calm scene's animations (s): the mobile turns once, the stars twinkle.
+// One loop of the calm scene's animations (s): z's float up, the lights and the waves pulse.
 const BM_LOOP = 6;
 // Status → level (colour of the pill and of the badge).
 const BM_LEVEL = { offline: "off", face: "alert", leave: "alert", fence: "alert", crying: "alert", privacy: "off", noise: "warn", calm: "ok" };
@@ -252,6 +252,7 @@ class BabyMonitorCard extends RcCard {
   static i18n = BM_I18N;
   static defaults = {
     illustration: true,
+    illustration_style: "monitor",
     illustration_theme: "auto",
     show_subtitle: true,
     animations: true,
@@ -514,7 +515,7 @@ class BabyMonitorCard extends RcCard {
     const chip = `<span class="bpill" title="${rcEsc(pill)}" aria-label="${rcEsc(pill)}"><ha-icon icon="${BM_PILL_ICON[m.status]}"></ha-icon><span class="bpt">${rcEsc(pill)}</span></span>`;
     // Offline, the room is grey by day as by night.
     const off = m.status === "offline";
-    const look = { status: m.status, light: bmIsOn(m.s("night_light")), side: !!side, short: !!side && this.constructor.tag.endsWith("-mini-card"), loop: this._animate() ? BM_LOOP : 0 };
+    const look = { status: m.status, style: BM_PICTURES.includes(c.illustration_style) ? c.illustration_style : BM_PICTURES[0], light: bmIsOn(m.s("night_light")), side: !!side, short: !!side && this.constructor.tag.endsWith("-mini-card"), loop: this._animate() ? BM_LOOP : 0 };
     const scene = bannerScene({ wall: off ? "offline" : "main", night: night || off, state: look, draw: (k) => nurseryScene(k, look) });
     return `
       <div class="banner${night ? " night" : ""}">
@@ -1537,7 +1538,7 @@ class BabyMonitorCard extends RcCard {
     .banner.night .ptg, .st-offline .banner .ptg { color: #fff; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
     .banner.night .ptg.private, .st-offline .banner .ptg.private { color: #c0dd97; background: color-mix(in srgb, #639922 35%, rgba(255,255,255,.1)); }
     .banner:has(.zoom) .ptg { right: 36px; }
-    /* The crib stands left of the switch; with the zoom button too, the picture moves left of both. */
+    /* The picture stands left of the switch; with the zoom button too, the picture moves left of both. */
     .banner:has(.ptg):has(.zoom) .scene { right: 34px; }
     .banner:has(.ptg):has(.zoom) .head { padding-right: calc(var(--sw) + 8px); }
     .trow { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1571,8 +1572,10 @@ class BabyMonitorCard extends RcCard {
     ha-card.bn { padding: 0; }
     ha-card.bn > .banner { margin: 0; }
     @container (max-width: 420px) { .banner { --sw: 150px; --sk: .84; } .banner:has(.ptg):has(.zoom) { --sk: .7; } }
-    @container (max-width: 340px) { .banner, .banner:has(.ptg):has(.zoom) { --sw: 112px; --sk: .7; } .tiles { grid-template-columns: minmax(0, 1fr); } }
-    @container (max-width: 260px) { .banner, .banner:has(.ptg):has(.zoom) { --sw: 70px; --sk: .5; } }
+    @container (max-width: 340px) { .banner, .banner:has(.ptg):has(.zoom) { --sw: 112px; --sk: .7; } .tiles { grid-template-columns: minmax(0, 1fr); }
+      /* Too narrow for the text, the switch and a picture between them. */
+      .banner:has(.ptg) .scene { display: none; } .banner:has(.ptg):not(:has(.zoom)) { --sw: 48px; } .banner:has(.ptg):has(.zoom) { --sw: 72px; } }
+    @container (max-width: 260px) { .banner { --sw: 70px; --sk: .5; } }
     /* The mini card's text stays clear of the zoom button. */
     ha-card.bn > .banner .head { padding-right: calc(var(--sw) + 34px); }
   `;
@@ -1587,6 +1590,10 @@ const bmSchema = (booleans) => (lang, _hass, config) => [
   { name: "title", selector: { text: {} } },
   { name: "navigation_path", selector: { navigation: {} } },
   ...rcBooleans(...booleans),
+  {
+    name: "illustration_style",
+    selector: { select: { mode: "dropdown", options: BM_PICTURES.map((value) => ({ value, label: rcT(BM_I18N, lang, `ed_style_${value}`) })) } },
+  },
   {
     name: "illustration_theme",
     selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: rcT(BM_I18N, lang, `ed_theme_${value}`) })) } },

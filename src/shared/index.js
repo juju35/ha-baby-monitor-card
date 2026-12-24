@@ -11,6 +11,7 @@ import "./base-card.js";
 import "./mini-cards.js";
 import "./scene-kit.js";
 import "./scene-furniture.js";
+import "./scene-baby.js";
 import "./scene-nursery.js";
 import "./scene-banner.js";
 import "./common-styles.js";
