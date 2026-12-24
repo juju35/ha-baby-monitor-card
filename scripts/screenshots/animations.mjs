@@ -82,8 +82,8 @@ const recordCycle = async (page, dir, seconds) => {
 // ── The GIFs ─────────────────────────────────────────────────────────────────
 const browser = await launch();
 
-// The nursery's animations, in both themes: <name>.gif light, <name>-dark.gif dark. Calm: the mobile turns, the stars
-// twinkle, "z" float up; crying: the mobile shakes and red waves pulse; noise: amber waves (SVG animations, one loop of
+// The nursery's animations, in both themes: <name>.gif light, <name>-dark.gif dark. Calm: "z" float
+// up; crying: red waves pulse, the lights flash; noise: amber waves (SVG animations, one loop of
 // 6 s, stepped with the page's SVG clock).
 for (const theme of ["light", "dark"]) {
   const dark = theme === "dark";

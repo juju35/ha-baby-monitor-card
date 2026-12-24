@@ -23,7 +23,7 @@
   <a href="https://ffmpeg.org/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/ffmpeg.png" alt="FFmpeg" height="40"></a>
 </p>
 
-A Lovelace card for **baby monitors**: the nursery drawn in the header (the mobile turns, the night light glows, waves rise when the baby cries), the live video, the room's climate against its ideal range, the sound of the last hour, the night light, the lullaby and the night so far — for any baby monitor integration, and for the **Tapo C840** with [ha-tapo](https://github.com/juju35/ha-tapo).
+A Lovelace card for **baby monitors**: the baby drawn large in the header (asleep, crying with sound waves, its face covered, out of its bed; the night light glows), in the picture of your choice, the live video, the room's climate against its ideal range, the sound of the last hour, the night light, the lullaby and the night so far — for any baby monitor integration, and for the **Tapo C840** with [ha-tapo](https://github.com/juju35/ha-tapo).
 
 [![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=juju35&repository=ha-baby-monitor-card&category=plugin)
 
@@ -39,7 +39,7 @@ A Lovelace card for **baby monitors**: the nursery drawn in the header (the mobi
 ## Features
 
 - **Status at a glance**: *Calm*, *Noise*, *Crying*, *Face covered*, *Out of the crib*, *Fence crossed*, *Privacy* or *Offline*, in the pill of the header and the colour of the card; under the title, how long the baby has been crying, since when the monitor is offline, or the room's climate
-- **Illustrated nursery**: a window (the moon and stars by night, the sun by day), the night light glowing when it is on, the crib and the baby, the mobile turning slowly when all is calm and shaking when the baby cries, *z* floating up, amber or red sound waves; grey when the monitor is offline; the dark theme brings the night
+- **Illustrated nursery**, four pictures to choose from (`illustration_style`): the **monitor** and the baby on its screen, its lights following the sound; the **crib** seen from above; the **bassinet**; the baby **close up**. The baby sleeps under floating *z*, cries with red sound waves, amber ones for a noise; a covered face, an empty bed and a crossed fence have their own drawing; the night light glows when it is on; grey when the monitor is offline; the dark theme brings the night
 - **Live video** in the card, edge to edge under the banner, with Home Assistant's own player (WebRTC through go2rtc, HLS or MJPEG, whichever the camera offers): a *Live* label bottom left, as ha-camera-card's, with a pulsing amber icon for a motion and for a sound (a baby face while crying); **sound** button (the stream starts muted, as browsers ask), an **HD | SD switch** under the title, before the subtitle (as in ha-camera-card's header for a single camera; in the mini card too) with ha-tapo's *Stream quality* select, **picture in picture**, the camera's **details**; **tap the picture for fullscreen** (*Live* and the HD | SD switch at the bottom left, the preset list at the top left, the night light, tracking and **alarm** buttons at the bottom right — the alarm sounds only once confirmed; the screen stays awake; on iPhone the card covers the screen), tap again or press Escape to come back; the stream stops while the card is off screen or the page hidden; `live: false` shows the camera's picture refreshed every 10 s
 - **Zoom in on the picture** (as on ha-camera), in the card as in fullscreen: pinch with two fingers (or on a trackpad), or **double-tap** a point for 2.5×; up to 5×. One finger, or the mouse, then moves the picture; in the card, a finger past its top or bottom scrolls the page. A second double tap, or a tap on the zoom level at the top left, shows the whole picture again, as does going fullscreen or leaving it. In fullscreen, the mouse wheel zooms too. The zoom is digital: HD shows more detail
 - **Pan and tilt** (as on ha-camera): a button shows a round pad of four arrows in the corner of the picture (always in fullscreen); hold an arrow to keep moving, or use the arrow keys; step buttons (Tapo `move_*`, EZVIZ) repeat while held, continuous ones (Reolink `ptz_*` with `ptz_stop`) move from the press to the release; the camera's **preset positions** in a list beside the pad (ha-tapo's *Preset*, Reolink's `ptz_preset`, `move_to_preset`)
@@ -138,9 +138,10 @@ ideal_temperature: [19, 21]
 | `hide_overlay` | list | — | Both, YAML only: what to leave out of the video — `live`, `quality` (HD / SD in fullscreen), `sound`, `pip`, `details`, `full`, `ptz`, `preset`, `light`, `track`, `siren`. The compact view keeps its own buttons |
 | `recordings` | string or map | found with Tapo Cameras | Both: where the camera's [recordings](#recordings) are — a folder of Home Assistant's media (`/media/nursery`), or (YAML only) `{ path, day_format, file_format, autoplay, thumbnails }`; `false` for none |
 | `show_tonight` | boolean | `true` | Both: the night strip in the Tonight section |
-| `illustration` | boolean | `true` | Both: the illustrated nursery (a plain header otherwise) |
+| `illustration` | boolean | `true` | Both: the illustrated header (a plain header otherwise) |
+| `illustration_style` | string | `monitor` | Both: the picture of the header: `monitor` (the baby on the parent's unit), `crib` (the bed seen from above), `bassinet` or `portrait` (the baby close up) |
 | `illustration_theme` | string | `auto` | Both: `auto` (the Home Assistant theme: dark is night), `day` or `night` |
-| `animations` | boolean | `true` | Both: the mobile, the stars, the waves (still when the system asks for reduced motion) |
+| `animations` | boolean | `true` | Both: the *z*, the lights and the waves of the header (still when the system asks for reduced motion) |
 | `night_start` | string | `19:00` | Both: when the night of the Tonight strip begins |
 | `noise_threshold` | number | `50` | Both: the level (dB) above which a sound level sensor counts as noise |
 | `ideal_temperature` | list | `[18, 22]` | Advanced (YAML only): `[min, max]` in the sensor's unit (64–72 in °F) |
@@ -192,19 +193,19 @@ The days and the hours are read from the names: folders like `2026-12-23` or `20
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-zoom.png" alt="Zoomed in on the picture" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-zoom-dark.png" alt="Zoomed in on the picture, dark" width="400"> |
 
-**Calm animation**: the mobile turns slowly, the stars twinkle and *z* float up (still with `animations: false`, or when the system asks for reduced motion).
+**Calm animation**: *z* float up and the screen's red dot pulses (still with `animations: false`, or when the system asks for reduced motion).
 
 | Light | Dark |
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm-anim.gif" alt="Calm animation" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm-anim-dark.gif" alt="Calm animation, dark" width="400"> |
 
-**Crying animation**: the mobile shakes and red waves rise from the crib.
+**Crying animation**: red waves leave the monitor and its lights flash up to the red.
 
 | Light | Dark |
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying-anim.gif" alt="Crying animation" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying-anim-dark.gif" alt="Crying animation, dark" width="400"> |
 
-**Noise animation**: amber waves rise from the crib.
+**Noise animation**: amber waves leave the monitor.
 
 | Light | Dark |
 |---|---|
@@ -216,6 +217,17 @@ The days and the hours are read from the names: folders like `2026-12-23` or `20
 |---|---|---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm.png" alt="Mini, calm" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying.png" alt="Mini, crying" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-zoom.png" alt="Mini, zoomed in" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-player.png" alt="Mini, its live player open: Live and the time watched, the stream and its buttons" width="320"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-calm-dark.png" alt="Mini, calm, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crying-dark.png" alt="Mini, crying, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-zoom-dark.png" alt="Mini, zoomed in, dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-player-dark.png" alt="Mini, its live player open, dark" width="320"> |
+
+### Pictures of the header
+
+The default one, `monitor`, is on the captures above; the others, calm then crying:
+
+| `illustration_style: crib` | `illustration_style: bassinet` | `illustration_style: portrait` |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crib.png" alt="Mini, crib" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-bassinet.png" alt="Mini, bassinet" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-portrait.png" alt="Mini, portrait" width="320"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crib-dark.png" alt="Mini, crib, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-bassinet-dark.png" alt="Mini, bassinet, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-portrait-dark.png" alt="Mini, portrait, dark" width="320"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crib-crying.png" alt="Mini, crib, crying" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-bassinet-crying.png" alt="Mini, bassinet, crying" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-portrait-crying.png" alt="Mini, portrait, crying" width="320"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-crib-crying-dark.png" alt="Mini, crib, crying, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-bassinet-crying-dark.png" alt="Mini, bassinet, crying, dark" width="320"> | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/screenshots/bm-mini-portrait-crying-dark.png" alt="Mini, portrait, crying, dark" width="320"> |
 
 ## How it works
 
