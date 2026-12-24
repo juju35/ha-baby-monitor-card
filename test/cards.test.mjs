@@ -149,7 +149,7 @@ test("full card: nursery banner, video, climate tiles, sound ribbon, actions, de
   assert.match(h, /Ideal 18–22/);
   assert.match(h, /Ideal 40–60/);
   assert.match(h, /<span class="tv">On · 20 %<\/span>/, "night light at 20 %");
-  assert.match(h, /fill="#fac775" opacity="\.18"/, "the night light glows in the scene");
+  assert.match(h, /fill="#ffd76a"/, "the night light is lit in the header's picture");
   assert.match(h, /Last cry 48 min\. ago/);
   assert.equal((h.match(/class="r3"/g) || []).length, 1, "one bucket of crying");
   for (const a of ["light", "mute", "track", "live"]) assert.match(h, new RegExp(`class="act[^"]*" data-k="${a}"`), a);
@@ -175,7 +175,7 @@ test("crying: red pill, how long, waves in the scene", async () => {
   const h = html(card);
   assert.equal(cls(card), "lvl-alert st-crying");
   assert.match(h, /<div class="subt">Crying for 3 min<\/div>/);
-  assert.match(h, /class="waves" stroke="#f09595"/);
+  assert.match(h, /class="waves"><path [^>]*stroke="#e53935"/);
   // The picture's label, as ha-camera-card's: the crying baby, amber and pulsing, after Live
   assert.match(h, /<span class="lt">Live<\/span><span class="snd" role="img" aria-label="Crying"><ha-icon icon="mdi:baby-face-outline">/);
   // A motion: its icon too, before the sound
@@ -516,4 +516,15 @@ test("visual editor: schema and labels set again once the language's translation
   } finally {
     Object.assign(bm.BM_I18N.fr, fr);
   }
+});
+
+test("the header's picture follows the status", async () => {
+  const draw = (status, more = {}) => bm.nurseryScene(bm.scenePalette(bm.WALLS.main, false), { status, light: false, side: false, short: false, loop: 0, ...more });
+  assert.match(draw("calm"), />z<\/text>/);
+  assert.doesNotMatch(draw("calm"), /class="waves"|<animate/);
+  assert.match(draw("leave"), /cx="268" cy="46" r="14" fill="none"/, "an empty place");
+  assert.match(draw("fence"), /M240 38H392/, "the fence line at the rail");
+  assert.notEqual(draw("face"), draw("calm"));
+  assert.notEqual(draw("privacy"), draw("offline"));
+  assert.match(draw("crying", { loop: 6 }), /class="mobile">[\s\S]*dur="1\.5s"/, "the mobile shakes");
 });

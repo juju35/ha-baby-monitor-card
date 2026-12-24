@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.10.0 - 2026-12-24
+
+### Features
+
+- The header puts the baby first: the crib drawn large, the baby asleep, stirring or in tears, in front of a quiet nursery. It
+  was a small crib under a mobile.
+- Each alert has its own picture: a covered face, an empty crib, the baby standing at the rail when the fence is crossed.
+  Privacy and offline: the crib barely visible, with their sign.
+
+### Fixes
+
+- The picture fades where the text begins, so that a long title or status stays readable over it.
+
 ## 1.9.0 - 2026-12-23
 
 ### Features

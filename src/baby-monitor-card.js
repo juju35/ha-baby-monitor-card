@@ -206,58 +206,6 @@ class BmCameraStream extends HTMLElement {
 }
 if (!customElements.get("bm-camera-stream")) customElements.define("bm-camera-stream", BmCameraStream);
 
-// ── Scene ────────────────────────────────────────────────────────────────────
-// The nursery, 200 × 80, drawn to the banner's right edge: a window (the moon and stars by night, the sun and a cloud by
-// day), the night light on its stand (glowing when on), the crib and the baby under its blanket, the mobile above it
-// (turning slowly when calm, shaking when crying), "z" floating up by night when calm, sound waves (amber noise, red
-// crying). Offline: everything grey and still.
-const bmScene = ({ night, status, light, animate }) => {
-  const off = status === "offline";
-  const win = off ? "#3a3a38" : night ? "#1a1748" : "#b5d4f4";
-  const frame = off ? "#5f5e5a" : night ? "#afa9ec" : "#ffffff";
-  const rail = off ? "#5f5e5a" : night ? "#cecbf6" : "#85b7eb";
-  const anim = animate && !off;
-  const tw = (begin) => (anim ? `<animate attributeName="opacity" values="1;.2;1" dur="3s" begin="${begin}s" repeatCount="indefinite"/>` : "");
-  const sky = off
-    ? ""
-    : night
-      ? `<circle cx="32" cy="18" r="5" fill="#f5e7b0"/><circle cx="34.5" cy="16" r="4.5" fill="${win}"/>
-         <circle cx="16" cy="16" r=".9" fill="#fff">${tw(0)}</circle><circle cx="20" cy="38" r=".8" fill="#fff">${tw(1)}</circle><circle cx="38" cy="38" r=".8" fill="#fff">${tw(2)}</circle>`
-      : `<circle cx="32" cy="18" r="5" fill="#fac775"/><ellipse cx="18" cy="38" rx="6" ry="3" fill="#fff"/>`;
-  const shake = status === "crying" ? "1.5s" : `${BM_LOOP}s`;
-  const swing = anim ? `<animateTransform attributeName="transform" type="rotate" values="-6 156 10;6 156 10;-6 156 10" dur="${shake}" repeatCount="indefinite"/>` : "";
-  const toy = (x, y, c) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${off ? "#5f5e5a" : c}"/>`;
-  const lit = light && !off;
-  const glow = lit
-    ? `<circle cx="78" cy="58" r="18" fill="#fac775" opacity=".18">${anim ? '<animate attributeName="r" values="15;20;15" dur="3s" repeatCount="indefinite"/>' : ""}</circle>`
-    : "";
-  const zs =
-    status === "calm" && night
-      ? `<text x="124" y="50" font-size="8" fill="#cecbf6" font-family="Roboto,sans-serif">z${anim ? '<animate attributeName="opacity" values="0;1;0" dur="3s" repeatCount="indefinite"/>' : ""}</text>
-         <text x="118" y="42" font-size="10" fill="#cecbf6" font-family="Roboto,sans-serif">z${anim ? '<animate attributeName="opacity" values="0;1;0" dur="3s" begin="1s" repeatCount="indefinite"/>' : ""}</text>`
-      : "";
-  const loud = status === "crying" || status === "noise";
-  const wave = (d, begin) =>
-    `<path d="${d}">${anim ? `<animate attributeName="opacity" values="1;.2;1" dur="${status === "crying" ? ".75" : "1.5"}s" begin="${begin}s" repeatCount="indefinite"/>` : ""}</path>`;
-  const waves = loud
-    ? `<g class="waves" stroke="${status === "crying" ? "#f09595" : "#ef9f27"}" stroke-width="1.6" fill="none" stroke-linecap="round">
-        ${wave("M125 56 q-4 5 0 10", 0)}${wave("M119 52 q-7 9 0 18", 0.4)}${status === "crying" ? wave("M113 48 q-10 13 0 26", 0.8) : ""}</g>`
-    : "";
-  const bars = Array.from({ length: 9 }, (_, i) => `<line x1="${122 + i * 9}" y1="52" x2="${122 + i * 9}" y2="76" stroke="${rail}" stroke-width="1.4"/>`).join("");
-  return `<rect x="10" y="8" width="40" height="38" rx="4" fill="${win}" stroke="${frame}" stroke-width="2"/>
-    <line x1="30" y1="8" x2="30" y2="46" stroke="${frame}" stroke-width="1.5"/><line x1="10" y1="27" x2="50" y2="27" stroke="${frame}" stroke-width="1.5"/>${sky}
-    ${glow}<rect x="73" y="62" width="10" height="16" rx="2" fill="${off ? "#444441" : night ? "#534ab7" : "#b4b2a9"}"/>
-    <circle cx="78" cy="58" r="6" fill="${lit ? "#fac775" : off ? "#5f5e5a" : "#888780"}"/>
-    <line x1="156" y1="0" x2="156" y2="10" stroke="${rail}" stroke-width="1"/>
-    <g class="mobile"><line x1="140" y1="10" x2="172" y2="10" stroke="${rail}" stroke-width="1.5"/>
-      <line x1="142" y1="10" x2="142" y2="20" stroke="${rail}" stroke-width=".8"/><line x1="156" y1="10" x2="156" y2="24" stroke="${rail}" stroke-width=".8"/>
-      <line x1="170" y1="10" x2="170" y2="18" stroke="${rail}" stroke-width=".8"/>${toy(142, 23, "#ed93b1")}${toy(156, 27, "#fac775")}${toy(170, 21, "#9fe1cb")}${swing}</g>
-    <ellipse cx="158" cy="66" rx="24" ry="6" fill="${off ? "#444441" : night ? "#ed93b1" : "#f4c0d1"}"/><circle cx="133" cy="63" r="5.5" fill="${off ? "#5f5e5a" : "#f5c4b3"}"/>
-    ${zs}${waves}
-    <line x1="118" y1="52" x2="198" y2="52" stroke="${rail}" stroke-width="2"/><line x1="118" y1="76" x2="198" y2="76" stroke="${rail}" stroke-width="2"/>${bars}
-    <line x1="118" y1="46" x2="118" y2="80" stroke="${rail}" stroke-width="2.5"/><line x1="198" y1="46" x2="198" y2="80" stroke="${rail}" stroke-width="2.5"/>`;
-};
-
 // The status pill's place, decided by measurement after each render and each new width (the rule of the other cards):
 // on the title row when the whole title and the pill's whole label fit there; else on its own line under the
 // subtitle; else its dot alone, on the title row (its label kept in title and aria-label).
@@ -564,14 +512,17 @@ class BabyMonitorCard extends RcCard {
     const night = this._night();
     const pill = this._statusText(m);
     const chip = `<span class="bpill" title="${rcEsc(pill)}" aria-label="${rcEsc(pill)}"><ha-icon icon="${BM_PILL_ICON[m.status]}"></ha-icon><span class="bpt">${rcEsc(pill)}</span></span>`;
-    const scene = bmScene({ night, status: m.status, light: bmIsOn(m.s("night_light")), animate: this._animate() });
+    // Offline, the room is grey by day as by night.
+    const off = m.status === "offline";
+    const look = { status: m.status, light: bmIsOn(m.s("night_light")), side: !!side, short: !!side && this.constructor.tag.endsWith("-mini-card"), loop: this._animate() ? BM_LOOP : 0 };
+    const scene = bannerScene({ wall: off ? "offline" : "main", night: night || off, state: look, draw: (k) => nurseryScene(k, look) });
     return `
       <div class="banner${night ? " night" : ""}">
         <div class="head${nav ? " nav" : ""}"${nav ? ' role="link" tabindex="0"' : ""}>
           <div class="badge"><ha-icon icon="mdi:baby-carriage"></ha-icon></div>
           <div class="tt"><div class="trow"><div class="title">${rcEsc(c.title || this._t("title"))}</div>${chip}</div>${this._subRow(m, sub)}</div>
         </div>
-        <svg class="room" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${scene}</svg>
+        ${scene}
         ${side}${ground}
       </div>`;
   }
@@ -586,6 +537,7 @@ class BabyMonitorCard extends RcCard {
       const banner = row.closest(".banner");
       bmPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
     }
+    fitScene(this.shadowRoot, ".head :is(.title, .subt, .bpill, .seg)", 0.45);
   }
 
   // A climate tile: the reading, its ideal range under it as a bar with a marker.
@@ -1356,7 +1308,7 @@ class BabyMonitorCard extends RcCard {
     }
   }
 
-  static styles = `
+  static styles = `${SCENE_STYLES}
     ha-card { --c: var(--rc-ok); }
     ha-card.lvl-ok { --c: #1d9e75; } ha-card.lvl-warn { --c: #ba7517; } ha-card.lvl-alert { --c: var(--rc-alert); } ha-card.lvl-off { --c: #888780; }
     .t-amber { --t: #ba7517; } .t-blue { --t: #378add; } .t-teal { --t: #1d9e75; } .t-red { --t: #e24b4a; } .t-pink { --t: #d4537e; } .t-purple { --t: #7f77dd; }
@@ -1549,10 +1501,10 @@ class BabyMonitorCard extends RcCard {
     .ln b { font-weight: 500; color: var(--primary-text-color); }
     /* Illustrated header (banner): 90 px edge to edge, the nursery at the right, a 10 px floor strip. */
     .banner { position: relative; display: flex; height: 90px; margin: -12px -12px 0; overflow: hidden;
-              background: linear-gradient(180deg, #e6f1fb 0%, #dcebfa 100%);
+              background: #e6ecfa;
               --bt: #042c53; --bs: #185fa5; --ic: color-mix(in srgb, var(--c) 80%, #10283f); --sw: min(200px, 56%); }
-    .banner.night { background: linear-gradient(180deg, #262262 0%, #2c2870 100%); --bt: #fff; --bs: #cfc8f2; --ic: color-mix(in srgb, var(--c) 60%, #fff); }
-    .st-offline .banner { background: #2c2c2a; --bt: #d3d1c7; --bs: #b4b2a9; --ic: #b4b2a9; }
+    .banner.night { background: #1e2538; --bt: #fff; --bs: #cfc8f2; --ic: color-mix(in srgb, var(--c) 60%, #fff); }
+    .st-offline .banner { --bt: #d3d1c7; --bs: #b4b2a9; --ic: #b4b2a9; }
     .banner .head { position: relative; z-index: 1; flex: 1; min-width: 0; height: 80px; box-sizing: border-box;
                     padding: 0 calc(var(--sw) + 4px) 0 14px; flex-wrap: nowrap; }
     .banner .head::after { content: none; }
@@ -1560,11 +1512,7 @@ class BabyMonitorCard extends RcCard {
     .banner.night .badge, .st-offline .banner .badge { background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
     .banner .title { color: var(--bt); }
     .banner .subt { color: var(--bs); font-size: 13px; }
-    .banner .room { position: absolute; right: 0; bottom: 10px; width: var(--sw); height: calc(80px * var(--sk, 1)); }
-    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: #b5d4f4; display: flex; gap: 1px; }
-    .banner.night .ground { background: #3c3489; }
-    .st-offline .banner .ground { background: #444441; }
-    .banner .ground.rib { background: none; }
+    .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; display: flex; gap: 1px; }
     .banner .ground.rib span { flex: 1; }
     .st-offline .banner .ground.rib span { background: #5f5e5a !important; }
     .banner .zoom { position: absolute; z-index: 2; top: 5px; right: 5px; width: 24px; height: 24px; margin: 0; color: #0c447c;
@@ -1589,9 +1537,8 @@ class BabyMonitorCard extends RcCard {
     .banner.night .ptg, .st-offline .banner .ptg { color: #fff; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
     .banner.night .ptg.private, .st-offline .banner .ptg.private { color: #c0dd97; background: color-mix(in srgb, #639922 35%, rgba(255,255,255,.1)); }
     .banner:has(.zoom) .ptg { right: 36px; }
-    /* The nursery moves left of the switch, in the same room (cut from its left): the title keeps its width */
-    .banner:has(.ptg) .room { right: 60px; width: calc(var(--sw) - 56px); }
-    .banner:has(.ptg):has(.zoom) .room { right: 84px; width: calc(var(--sw) - 80px); }
+    /* The crib stands left of the switch; with the zoom button too, the picture moves left of both. */
+    .banner:has(.ptg):has(.zoom) .scene { right: 34px; }
     .banner:has(.ptg):has(.zoom) .head { padding-right: calc(var(--sw) + 8px); }
     .trow { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .trow > .title { flex: 0 1 auto; min-width: 0; }
@@ -1623,11 +1570,10 @@ class BabyMonitorCard extends RcCard {
     }
     ha-card.bn { padding: 0; }
     ha-card.bn > .banner { margin: 0; }
-    @container (max-width: 420px) { .banner { --sw: 150px; --sk: .75; } }
-    @container (max-width: 340px) { .banner { --sw: 112px; --sk: .62; } .tiles { grid-template-columns: minmax(0, 1fr); } }
-    @container (max-width: 260px) { .banner { --sw: 70px; --sk: .5; } }
-    /* The mini card's nursery stays clear of the zoom button. */
-    ha-card.bn > .banner .room { right: 30px; }
+    @container (max-width: 420px) { .banner { --sw: 150px; --sk: .84; } .banner:has(.ptg):has(.zoom) { --sk: .7; } }
+    @container (max-width: 340px) { .banner, .banner:has(.ptg):has(.zoom) { --sw: 112px; --sk: .7; } .tiles { grid-template-columns: minmax(0, 1fr); } }
+    @container (max-width: 260px) { .banner, .banner:has(.ptg):has(.zoom) { --sw: 70px; --sk: .5; } }
+    /* The mini card's text stays clear of the zoom button. */
     ha-card.bn > .banner .head { padding-right: calc(var(--sw) + 34px); }
   `;
 }

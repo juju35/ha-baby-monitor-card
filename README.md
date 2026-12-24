@@ -23,7 +23,7 @@
   <a href="https://ffmpeg.org/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/ffmpeg.png" alt="FFmpeg" height="40"></a>
 </p>
 
-A Lovelace card for **baby monitors**: the nursery drawn in the header (the mobile turns, the night light glows, waves rise when the baby cries), the live video, the room's climate against its ideal range, the sound of the last hour, the night light, the lullaby and the night so far — for any baby monitor integration, and for the **Tapo C840** with [ha-tapo](https://github.com/juju35/ha-tapo).
+A Lovelace card for **baby monitors**: the crib and the baby drawn large in the header (asleep, crying with sound waves, a face covered, an empty crib; the mobile turns, the night light glows), the live video, the room's climate against its ideal range, the sound of the last hour, the night light, the lullaby and the night so far — for any baby monitor integration, and for the **Tapo C840** with [ha-tapo](https://github.com/juju35/ha-tapo).
 
 [![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=juju35&repository=ha-baby-monitor-card&category=plugin)
 
@@ -138,7 +138,7 @@ ideal_temperature: [19, 21]
 | `hide_overlay` | list | — | Both, YAML only: what to leave out of the video — `live`, `quality` (HD / SD in fullscreen), `sound`, `pip`, `details`, `full`, `ptz`, `preset`, `light`, `track`, `siren`. The compact view keeps its own buttons |
 | `recordings` | string or map | found with Tapo Cameras | Both: where the camera's [recordings](#recordings) are — a folder of Home Assistant's media (`/media/nursery`), or (YAML only) `{ path, day_format, file_format, autoplay, thumbnails }`; `false` for none |
 | `show_tonight` | boolean | `true` | Both: the night strip in the Tonight section |
-| `illustration` | boolean | `true` | Both: the illustrated nursery (a plain header otherwise) |
+| `illustration` | boolean | `true` | Both: the illustrated header, the crib and the baby (a plain header otherwise) |
 | `illustration_theme` | string | `auto` | Both: `auto` (the Home Assistant theme: dark is night), `day` or `night` |
 | `animations` | boolean | `true` | Both: the mobile, the stars, the waves (still when the system asks for reduced motion) |
 | `night_start` | string | `19:00` | Both: when the night of the Tonight strip begins |
