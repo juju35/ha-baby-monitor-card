@@ -1502,9 +1502,9 @@ class BabyMonitorCard extends RcCard {
     .ln b { font-weight: 500; color: var(--primary-text-color); }
     /* Illustrated header (banner): 90 px edge to edge, the nursery at the right, a 10 px floor strip. */
     .banner { position: relative; display: flex; height: 90px; margin: -12px -12px 0; overflow: hidden;
-              background: #e6ecfa;
+              background: #e4f1e7;
               --bt: #042c53; --bs: #185fa5; --ic: color-mix(in srgb, var(--c) 80%, #10283f); --sw: min(200px, 56%); }
-    .banner.night { background: #1e2538; --bt: #fff; --bs: #cfc8f2; --ic: color-mix(in srgb, var(--c) 60%, #fff); }
+    .banner.night { background: #1f2b27; --bt: #fff; --bs: #cfc8f2; --ic: color-mix(in srgb, var(--c) 60%, #fff); }
     .st-offline .banner { --bt: #d3d1c7; --bs: #b4b2a9; --ic: #b4b2a9; }
     .banner .head { position: relative; z-index: 1; flex: 1; min-width: 0; height: 80px; box-sizing: border-box;
                     padding: 0 calc(var(--sw) + 4px) 0 14px; flex-wrap: nowrap; }

@@ -81,7 +81,7 @@ export const tiled = (w, h, inner, x, y, ww, hh, e = "") => {
 
 // Wall and floor, by day and by night.
 export const WALLS = {
-  main: ["#e6ecfa", "#1e2538", "#c99a68", "#5b4130"],
+  main: ["#e4f1e7", "#1f2b27", "#c08a5b", "#59402c"],
   offline: ["#2c2c2a", "#2c2c2a", "#444441", "#444441"],
 };
 

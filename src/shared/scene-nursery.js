@@ -126,7 +126,7 @@ export const nurseryScene = (k, { status, style, light, side, short, loop }) => 
   const lampDrawing = rectSvg(408, 54, 26, 26, "#ffd98a", 1) + pathSvg("M408 67h26", "none", "#d9a94a", 1) + pathSvg("M421 54v-10", "none", "#8b98a8", 2) +
     pathSvg("M412 44l4 -11h10l4 11Z", light ? "#ffd76a" : "#ffb5c5");
   const lamp = `<g${side ? ' transform="translate(-216 0)"' : ""}>${light && !off ? glowSvg(421, 40, 46, "#ffcf5a", 0.75) + lampDrawing : muted(k, lampDrawing, k(0.35, 0.45))}</g>`;
-  const room = decorSvg(k, "kids", -10, k(0.62, 0.68), [320, 42, 104, 44]) + lamp;
+  const room = decorSvg(k, "nursery") + lamp;
   const scaled = short && p.short;
   const fit = (svg) => (scaled ? `<g transform="translate(${399 * (1 - p.short)} ${80 * (1 - p.short)}) scale(${p.short})">${svg}</g>` : svg);
   const at = (x) => (short && !p.short ? x + 21 : x);
