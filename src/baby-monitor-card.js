@@ -71,6 +71,11 @@ const bmLoadStream = (entity) => {
 // the poster while the session starts; Home Assistant's player is the fallback, for the other cameras and a WebRTC
 // session that brings no video. As in ha-camera-card.
 const BM_STREAM_FEATURE = 2;
+// A WebRTC session that brings no video gives way to HLS alone (ha-hls-player): Home Assistant's player would start
+// WebRTC again beside it, two sessions once more. WebRTC is then tried behind the HLS, later and later, and takes its
+// place with its first frame. A camera back on screen starts with HLS until then.
+const BM_RTC_RETRY_MS = [60000, 300000, 900000];
+const BM_RTC_TRIAL_MS = 60000;
 class BmCameraStream extends HTMLElement {
   // The card gives hass only to a player that declares it; passed on to the inner one.
   static elementProperties = new Map([["hass", {}]]);
@@ -80,13 +85,39 @@ class BmCameraStream extends HTMLElement {
     this._muted = true;
     this._controls = false;
     this._caps = new Map(); // entity → true (WebRTC), false, or the pending request
+    this._hls = new Set(); // entities that offer HLS too
     this._failed = new Set(); // entities whose WebRTC session brought no video
+    this._hlsFailed = new Set(); // entities whose HLS brought none either: Home Assistant's player
+    this._alone = new Set(); // entities whose HLS stopped during a trial: one session at a time
+    this._tries = 0;
     this._player = null;
     this.addEventListener("streams", (ev) => {
-      if (ev.target !== this._player || this._player.localName !== "ha-web-rtc-player" || ev.detail?.hasVideo !== false) return;
-      this._failed.add(this._player.entityid);
+      const none = ev.detail?.hasVideo === false;
+      if (this._trial && ev.target === this._trial) {
+        ev.stopPropagation();
+        if (none) this._retryLater();
+        else this._takeTrial();
+        return;
+      }
+      if (ev.target !== this._player || !none) return;
+      const id = this._player.entityid;
+      if (this._player.localName === "ha-web-rtc-player") this._failed.add(id);
+      else if (this.hls && this._trial) {
+        // The camera does not stand a second session: HLS again, alone, and no more trial behind it
+        this._alone.add(id);
+        this._use(null);
+      } else if (this.hls) this._hlsFailed.add(id);
+      else return;
       this._sync();
     });
+  }
+
+  connectedCallback() {
+    if (this.hls) this._retryLater();
+  }
+
+  disconnectedCallback() {
+    this._stopTrial();
   }
 
   get stateObj() {
@@ -94,6 +125,7 @@ class BmCameraStream extends HTMLElement {
   }
   set stateObj(v) {
     if (v === this._obj) return;
+    if (!v && this._obj) this._forget(this._obj.entity_id);
     this._obj = v;
     this._sync();
   }
@@ -140,6 +172,85 @@ class BmCameraStream extends HTMLElement {
     if (this._player) this._player[key] = v;
   }
 
+  // Emptied (off screen, a camera going away). A failed WebRTC is not waited for again where HLS plays: the camera comes
+  // back with HLS, and WebRTC is tried behind it. Without HLS, or without
+  // trials (_alone), it gets another chance.
+  _forget(id) {
+    if (!this._hls.has(id) || this._hlsFailed.has(id) || this._alone.has(id)) this._failed.delete(id);
+    this._hlsFailed.delete(id);
+    this._tries = 0;
+  }
+
+  // Whether HLS plays alone, in place of a WebRTC that failed
+  get hls() {
+    return this._player?.localName === "ha-hls-player";
+  }
+
+  // One of Home Assistant's players (ha-web-rtc-player, ha-hls-player) for a camera.
+  _single(tag, obj) {
+    const player = document.createElement(tag);
+    player.entityid = obj.entity_id;
+    // The camera's last still while the session starts (connection, then the first keyframe): a picture at once
+    // instead of a black frame.
+    const still = obj.attributes?.entity_picture;
+    if (still) player.posterUrl = this._hass?.hassUrl ? this._hass.hassUrl(still) : still;
+    player.setAttribute("autoplay", "");
+    player.setAttribute("playsinline", "");
+    player.autoplay = true;
+    player.playsinline = true;
+    return player;
+  }
+
+  // ── WebRTC tried again behind the HLS ──
+  _stopTrial() {
+    clearTimeout(this._retry);
+    this._trial?.remove();
+    this._trial = null;
+  }
+
+  _retryLater() {
+    this._stopTrial();
+    if (this._alone.has(this._obj?.entity_id)) return;
+    this._retry = setTimeout(() => this._tryRtc(), BM_RTC_RETRY_MS[Math.min(this._tries, BM_RTC_RETRY_MS.length - 1)]);
+  }
+
+  // Heard, or in picture in picture: the player is not changed under the user
+  _busy() {
+    if (!this._muted || document.pictureInPictureElement) return true;
+    return bmFindMedia(this._player, "video")?.webkitPresentationMode === "picture-in-picture";
+  }
+
+  _tryRtc() {
+    if (!this.hls || !this._obj || !this.isConnected) return;
+    if (this._busy()) {
+      this._retryLater();
+      return;
+    }
+    this._tries++;
+    const trial = this._single("ha-web-rtc-player", this._obj);
+    this._dress(trial);
+    trial.style.cssText = "position: absolute; inset: 0; opacity: 0; pointer-events: none;";
+    this._trial = trial;
+    this.append(trial);
+    this._retry = setTimeout(() => this._retryLater(), BM_RTC_TRIAL_MS);
+  }
+
+  _takeTrial() {
+    if (this._busy()) {
+      this._retryLater();
+      return;
+    }
+    const trial = this._trial;
+    this._trial = null;
+    clearTimeout(this._retry);
+    this._failed.delete(trial.entityid);
+    this._player.remove();
+    this._player = trial;
+    this._dress(trial);
+    trial.style.cssText = "";
+    this.dispatchEvent(new Event("load", { bubbles: true, composed: true }));
+  }
+
   // WebRTC alone when the camera offers it; asked once per camera.
   _webRtc(id) {
     const known = this._caps.get(id);
@@ -149,7 +260,10 @@ class BmCameraStream extends HTMLElement {
     const ask = this._hass
       .callWS({ type: "camera/capabilities", entity_id: id })
       .then(
-        (caps) => this._caps.set(id, !!caps?.frontend_stream_types?.includes("web_rtc")),
+        (caps) => {
+          this._caps.set(id, !!caps?.frontend_stream_types?.includes("web_rtc"));
+          if (caps?.frontend_stream_types?.includes("hls")) this._hls.add(id);
+        },
         () => this._caps.set(id, false),
       )
       .then(() => {
@@ -170,17 +284,14 @@ class BmCameraStream extends HTMLElement {
     }
     if (rtc) {
       const p = this._player;
-      if (p?.localName !== "ha-web-rtc-player" || p.entityid !== id) {
-        const player = document.createElement("ha-web-rtc-player");
-        player.entityid = id;
-        // The camera's last still while the session starts: a picture at once instead of a black frame.
-        const still = obj.attributes?.entity_picture;
-        if (still) player.posterUrl = this._hass?.hassUrl ? this._hass.hassUrl(still) : still;
-        player.setAttribute("autoplay", "");
-        player.setAttribute("playsinline", "");
-        player.autoplay = true;
-        player.playsinline = true;
-        this._use(player);
+      if (p?.localName !== "ha-web-rtc-player" || p.entityid !== id) this._use(this._single("ha-web-rtc-player", obj));
+      return;
+    }
+    if (live && this._failed.has(id) && this._hls.has(id) && !this._hlsFailed.has(id) && customElements.get("ha-hls-player")) {
+      if (!this.hls || this._player.entityid !== id) {
+        this._use(this._single("ha-hls-player", obj));
+        this._tries = 0;
+        this._retryLater();
       }
       return;
     }
@@ -193,15 +304,20 @@ class BmCameraStream extends HTMLElement {
   }
 
   _use(player) {
+    this._stopTrial();
     this._player?.remove();
     this._player = player;
     if (!player) return;
+    this._dress(player);
+    this.append(player);
+  }
+
+  _dress(player) {
     player.hass = this._hass;
     player.muted = this._muted;
     player.controls = this._controls;
     player.fitMode = this._fit;
     player.aspectRatio = this._ratio;
-    this.append(player);
   }
 }
 if (!customElements.get("bm-camera-stream")) customElements.define("bm-camera-stream", BmCameraStream);
