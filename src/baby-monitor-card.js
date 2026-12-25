@@ -71,12 +71,11 @@ const bmLoadStream = (entity) => {
 // the poster while the session starts; Home Assistant's player is the fallback, for the other cameras and a WebRTC
 // session that brings no video. As in ha-camera-card.
 const BM_STREAM_FEATURE = 2;
-// A WebRTC session that brings no video gives way to HLS alone (ha-hls-player): Home Assistant"s player would start
+// A WebRTC session that brings no video gives way to HLS alone (ha-hls-player): Home Assistant's player would start
 // WebRTC again beside it, two sessions once more. WebRTC is then tried behind the HLS, later and later, and takes its
-// place with its first frame. A camera back on screen within BM_RTC_FORGET_MS of the failure starts with HLS.
+// place with its first frame. A camera back on screen starts with HLS until then.
 const BM_RTC_RETRY_MS = [60000, 300000, 900000];
 const BM_RTC_TRIAL_MS = 60000;
-const BM_RTC_FORGET_MS = 300000;
 class BmCameraStream extends HTMLElement {
   // The card gives hass only to a player that declares it; passed on to the inner one.
   static elementProperties = new Map([["hass", {}]]);
@@ -87,7 +86,7 @@ class BmCameraStream extends HTMLElement {
     this._controls = false;
     this._caps = new Map(); // entity → true (WebRTC), false, or the pending request
     this._hls = new Set(); // entities that offer HLS too
-    this._failed = new Map(); // entities whose WebRTC session brought no video → when
+    this._failed = new Set(); // entities whose WebRTC session brought no video
     this._hlsFailed = new Set(); // entities whose HLS brought none either: Home Assistant's player
     this._tries = 0;
     this._player = null;
@@ -101,7 +100,7 @@ class BmCameraStream extends HTMLElement {
       }
       if (ev.target !== this._player || !none) return;
       const id = this._player.entityid;
-      if (this._player.localName === "ha-web-rtc-player") this._failed.set(id, Date.now());
+      if (this._player.localName === "ha-web-rtc-player") this._failed.add(id);
       else if (this._player.localName === "ha-hls-player") this._hlsFailed.add(id);
       else return;
       this._sync();
@@ -168,9 +167,10 @@ class BmCameraStream extends HTMLElement {
     if (this._player) this._player[key] = v;
   }
 
-  // Emptied (off screen, a camera going away): WebRTC gets another chance, unless it has just failed.
+  // Emptied (off screen, a camera going away). A failed WebRTC is not waited for again where HLS plays: the camera comes
+  // back with HLS, and WebRTC is tried behind it. Without HLS, it gets another chance.
   _forget(id) {
-    if (Date.now() - (this._failed.get(id) ?? 0) > BM_RTC_FORGET_MS) this._failed.delete(id);
+    if (!this._hls.has(id) || this._hlsFailed.has(id)) this._failed.delete(id);
     this._hlsFailed.delete(id);
     this._tries = 0;
   }
@@ -180,11 +180,11 @@ class BmCameraStream extends HTMLElement {
     return this._player?.localName === "ha-hls-player";
   }
 
-  // One of Home Assistant"s players (ha-web-rtc-player, ha-hls-player) for a camera.
+  // One of Home Assistant's players (ha-web-rtc-player, ha-hls-player) for a camera.
   _single(tag, obj) {
     const player = document.createElement(tag);
     player.entityid = obj.entity_id;
-    // The camera"s last still while the session starts (connection, then the first keyframe): a picture at once
+    // The camera's last still while the session starts (connection, then the first keyframe): a picture at once
     // instead of a black frame.
     const still = obj.attributes?.entity_picture;
     if (still) player.posterUrl = this._hass?.hassUrl ? this._hass.hassUrl(still) : still;
@@ -283,6 +283,7 @@ class BmCameraStream extends HTMLElement {
     if (live && this._failed.has(id) && this._hls.has(id) && !this._hlsFailed.has(id) && customElements.get("ha-hls-player")) {
       if (!this.hls || this._player.entityid !== id) {
         this._use(this._single("ha-hls-player", obj));
+        this._tries = 0;
         this._retryLater();
       }
       return;
