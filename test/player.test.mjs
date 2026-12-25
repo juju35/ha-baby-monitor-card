@@ -208,3 +208,42 @@ test("a camera offering WebRTC plays it alone, its still as the poster, and keep
     players: 0,
   });
 });
+
+test("a WebRTC that fails: HLS alone, then WebRTC tried behind it, which takes over once it plays (juju35/ha-security-panel#33)", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    for (const tag of ["ha-web-rtc-player", "ha-hls-player"]) customElements.get(tag) || customElements.define(tag, class extends HTMLElement {});
+    const says = (el, hasVideo) => el.dispatchEvent(new CustomEvent("streams", { detail: { hasAudio: false, hasVideo }, bubbles: true, composed: true }));
+    const s = document.createElement("bm-camera-stream");
+    const tags = () => [...s.children].map((c) => c.localName).join();
+    const cam = { entity_id: "camera.x", state: "idle", attributes: { supported_features: 2 } };
+    s.hass = { callWS: async () => ({ frontend_stream_types: ["hls", "web_rtc"] }) };
+    document.body.append(s);
+    s.stateObj = cam;
+    await window.frames();
+    const out = [tags()];
+    says(s.firstChild, false);
+    out.push(tags());
+    s.stateObj = undefined;
+    out.push(tags());
+    s.stateObj = cam;
+    out.push(tags());
+    // The minute gone by
+    s._tryRtc();
+    out.push(tags());
+    says(s.lastChild, false);
+    out.push(tags());
+    s.muted = false;
+    s._tryRtc();
+    out.push(tags());
+    s.muted = true;
+    s._tryRtc();
+    says(s.lastChild, true);
+    out.push(tags());
+    s.remove();
+    return out;
+  });
+  await page.close();
+  const [rtc, hls] = ["ha-web-rtc-player", "ha-hls-player"];
+  assert.deepEqual(r, [rtc, hls, "", hls, `${hls},${rtc}`, hls, hls, rtc]);
+});
