@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Subtítulo (clima de la habitación)",
     ed_show_video: "Vídeo",
     ed_show_tonight: "Sección Esta noche",
+    ed_recordings_admin_only: "Grabaciones solo para administradores",
+    ed_recordings_admin_only_helper: "El navegador multimedia de Home Assistant las sigue mostrando a todos los usuarios.",
     ed_illustration: "Ilustración",
     ed_animations: "Animaciones",
     ed_illustration_style: "Dibujo de la ilustración",

@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Поднаслов (клима у соби)",
     ed_show_video: "Видео",
     ed_show_tonight: "Одељак Ноћас",
+    ed_recordings_admin_only: "Снимци само за администраторе",
+    ed_recordings_admin_only_helper: "Прегледач медија Home Assistant-а их и даље приказује свим корисницима.",
     ed_illustration: "Илустрација",
     ed_animations: "Анимације",
     ed_illustration_style: "Цртеж илустрације",

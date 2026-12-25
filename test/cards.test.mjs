@@ -549,3 +549,12 @@ test("illustration_style: the monitor's screen by default, the picture chosen, o
     assert.notEqual(others[2], none, tag);
   }
 });
+
+test("recordings_admin_only: the recordings for an administrator, not for another user", async () => {
+  const hidden = async (is_admin, option) => {
+    const card = await make("baby-monitor-card", { ...C840, recordings: "/media/nursery", ...option }, { ...makeHass(), user: { is_admin } });
+    return card._skel.recs.hidden;
+  };
+  const only = { recordings_admin_only: true };
+  assert.deepEqual([await hidden(true, {}), await hidden(false, {}), await hidden(true, only), await hidden(false, only)], [false, false, false, true]);
+});

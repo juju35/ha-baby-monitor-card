@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Undertitel (rumsklimat)",
     ed_show_video: "Video",
     ed_show_tonight: "Avsnittet I natt",
+    ed_recordings_admin_only: "Inspelningar endast för administratörer",
+    ed_recordings_admin_only_helper: "Home Assistants mediebläddrare visar dem fortfarande för alla användare.",
     ed_illustration: "Illustration",
     ed_animations: "Animationer",
     ed_illustration_style: "Illustrationens bild",

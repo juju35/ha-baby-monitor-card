@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Υπότιτλος (κλίμα δωματίου)",
     ed_show_video: "Βίντεο",
     ed_show_tonight: "Ενότητα Απόψε",
+    ed_recordings_admin_only: "Εγγραφές μόνο για διαχειριστές",
+    ed_recordings_admin_only_helper: "Το πρόγραμμα περιήγησης πολυμέσων του Home Assistant εξακολουθεί να τις εμφανίζει σε όλους τους χρήστες.",
     ed_illustration: "Εικονογράφηση",
     ed_animations: "Κινούμενα σχέδια",
     ed_illustration_style: "Σχέδιο εικονογράφησης",

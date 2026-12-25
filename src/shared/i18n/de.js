@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Untertitel (Raumklima)",
     ed_show_video: "Video",
     ed_show_tonight: "Abschnitt Heute Nacht",
+    ed_recordings_admin_only: "Aufnahmen nur für Administratoren",
+    ed_recordings_admin_only_helper: "Der Medienbrowser von Home Assistant zeigt sie weiterhin allen Benutzern.",
     ed_illustration: "Illustration",
     ed_animations: "Animationen",
     ed_illustration_style: "Bild der Illustration",

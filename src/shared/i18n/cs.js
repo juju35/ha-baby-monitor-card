@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Podtitul (klima v pokoji)",
     ed_show_video: "Video",
     ed_show_tonight: "Sekce Dnes v noci",
+    ed_recordings_admin_only: "Nahrávky pouze pro správce",
+    ed_recordings_admin_only_helper: "Prohlížeč médií Home Assistant je nadále zobrazuje všem uživatelům.",
     ed_illustration: "Ilustrace",
     ed_animations: "Animace",
     ed_illustration_style: "Kresba ilustrace",

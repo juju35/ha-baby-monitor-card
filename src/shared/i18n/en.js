@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Subtitle (room climate)",
     ed_show_video: "Video",
     ed_show_tonight: "Tonight section",
+    ed_recordings_admin_only: "Recordings for administrators only",
+    ed_recordings_admin_only_helper: "Home Assistant's media browser still lists them for every user.",
     ed_illustration: "Illustration",
     ed_animations: "Animations",
     ed_illustration_style: "Illustration picture",

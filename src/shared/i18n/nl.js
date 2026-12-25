@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Ondertitel (kamerklimaat)",
     ed_show_video: "Video",
     ed_show_tonight: "Sectie Vannacht",
+    ed_recordings_admin_only: "Opnames alleen voor beheerders",
+    ed_recordings_admin_only_helper: "De mediabrowser van Home Assistant toont ze nog steeds aan alle gebruikers.",
     ed_illustration: "Illustratie",
     ed_animations: "Animaties",
     ed_illustration_style: "Tekening van de illustratie",

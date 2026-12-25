@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Podnaslov (klima v sobi)",
     ed_show_video: "Video",
     ed_show_tonight: "Razdelek Nocoj",
+    ed_recordings_admin_only: "Posnetki samo za skrbnike",
+    ed_recordings_admin_only_helper: "Brskalnik medijev Home Assistanta jih še vedno prikazuje vsem uporabnikom.",
     ed_illustration: "Ilustracija",
     ed_animations: "Animacije",
     ed_illustration_style: "Risba ilustracije",

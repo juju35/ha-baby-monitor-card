@@ -2,6 +2,10 @@
 
 ## 1.11.1 - 2026-12-25
 
+### Features
+
+- `recordings_admin_only` (also in the visual editor, off by default): the card's recordings for the administrators only.
+
 ### Fixes
 
 - **Recordings of Tapo Cameras** (ha-tapo) that could never start in some browsers: the player is given a recording once it is copied from the camera, which takes 25 s or so for 1:40, instead of waiting on a silent address. *Copying from the camera…* says so meanwhile, and a copy cut by a time limit on the way is asked for again.

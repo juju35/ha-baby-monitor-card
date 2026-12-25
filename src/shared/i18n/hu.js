@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Alcím (a szoba klímája)",
     ed_show_video: "Videó",
     ed_show_tonight: "Ma éjjel szakasz",
+    ed_recordings_admin_only: "Felvételek csak rendszergazdáknak",
+    ed_recordings_admin_only_helper: "A Home Assistant médiaböngészője továbbra is minden felhasználónak megmutatja őket.",
     ed_illustration: "Illusztráció",
     ed_animations: "Animációk",
     ed_illustration_style: "Az illusztráció rajza",

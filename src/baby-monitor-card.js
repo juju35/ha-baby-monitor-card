@@ -262,6 +262,7 @@ class BabyMonitorCard extends RcCard {
     fullscreen_quality: "hd",
     overlay_timeout: 0,
     show_tonight: true,
+    recordings_admin_only: false,
     night_start: "19:00",
     noise_threshold: 50,
   };
@@ -775,7 +776,7 @@ class BabyMonitorCard extends RcCard {
     if (!box) return;
     const c = this._config;
     const entity = m.roles.camera;
-    const recordings = !entity || c.recordings === false ? null : bmRecConf(c.recordings) || bmRecTapo(this._hass, entity);
+    const recordings = !entity || c.recordings === false || (c.recordings_admin_only && this._hass.user?.is_admin === false) ? null : bmRecConf(c.recordings) || bmRecTapo(this._hass, entity);
     const [source] = bmRecSources(this._hass, [{ key: entity, name: "", recordings }], () => this._items && this._syncRecs(this._items));
     box.hidden = !source;
     const open = !!source && !!this._recOpen;
@@ -1614,12 +1615,13 @@ const bmSchema = (booleans) => (lang, _hass, config) => [
   { name: "overlay_timeout", selector: { number: { min: 0, max: 300, step: 1, unit_of_measurement: "s", mode: "box" } } },
   // With its formats (YAML, an object): not a text to edit here
   ...(typeof config?.recordings === "object" || config?.recordings === false ? [] : [{ name: "recordings", selector: { text: {} } }]),
+  ...(config?.recordings === false ? [] : rcBooleans("recordings_admin_only")),
   { name: "night_start", selector: { time: {} } },
   { name: "noise_threshold", selector: { number: { min: 20, max: 120, step: 1, unit_of_measurement: "dB", mode: "box" } } },
   ...rcAdvanced(BM_I18N, lang, "entities", "ideal_temperature", "ideal_humidity", "language"),
 ];
 
-const BM_HELPERS = ["device", "title", "live", "fullscreen_quality", "overlay_timeout", "recordings", "night_start", "noise_threshold", "zoom", "entities", "ideal_temperature", "ideal_humidity", "language"];
+const BM_HELPERS = ["device", "title", "live", "fullscreen_quality", "overlay_timeout", "recordings", "recordings_admin_only", "night_start", "noise_threshold", "zoom", "entities", "ideal_temperature", "ideal_humidity", "language"];
 
 const BabyMonitorCardEditor = rcEditor({
   card: BabyMonitorCard,

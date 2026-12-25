@@ -137,6 +137,7 @@ ideal_temperature: [19, 21]
 | `overlay_timeout` | number | `0` | Both: seconds without a touch, a mouse move or a key before the label and the buttons over the video fade out, in the card as in fullscreen (`0`: never). The next touch brings them back, and does nothing else; a motion or a sound heard stays shown. The compact view keeps its own |
 | `hide_overlay` | list | — | Both, YAML only: what to leave out of the video — `live`, `quality` (HD / SD in fullscreen), `sound`, `pip`, `details`, `full`, `ptz`, `preset`, `light`, `track`, `siren`. The compact view keeps its own buttons |
 | `recordings` | string or map | found with Tapo Cameras | Both: where the camera's [recordings](#recordings) are — a folder of Home Assistant's media (`/media/nursery`), or (YAML only) `{ path, day_format, file_format, autoplay, thumbnails }`; `false` for none |
+| `recordings_admin_only` | boolean | `false` | Both: the recordings for the administrators only. It hides them from the card, it is not an access right: Home Assistant's media browser still lists them for every user, unless the camera's own integration refuses them (an option of ha-tapo) |
 | `show_tonight` | boolean | `true` | Both: the night strip in the Tonight section |
 | `illustration` | boolean | `true` | Both: the illustrated header (a plain header otherwise) |
 | `illustration_style` | string | `monitor` | Both: the picture of the header: `monitor` (the baby on the parent's unit), `crib` (the bed seen from above), `bassinet` or `portrait` (the baby close up) |
