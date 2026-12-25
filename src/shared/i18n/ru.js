@@ -153,6 +153,7 @@ export default {
     rec_today: "Сегодня",
     rec_yesterday: "Вчера",
     rec_loading: "Загрузка…",
+    rec_copying: "Копирование с камеры…",
     rec_failed: "Не удалось воспроизвести эту запись",
     rec_none: "Нет записей",
     rec_error: "Записи недоступны: {e}",

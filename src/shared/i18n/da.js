@@ -153,6 +153,7 @@ export default {
     rec_today: "I dag",
     rec_yesterday: "I går",
     rec_loading: "Indlæser…",
+    rec_copying: "Kopierer fra kameraet…",
     rec_failed: "Optagelsen kunne ikke afspilles",
     rec_none: "Ingen optagelse",
     rec_error: "Optagelser utilgængelige: {e}",

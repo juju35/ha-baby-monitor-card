@@ -153,6 +153,7 @@ export default {
     rec_today: "Ma",
     rec_yesterday: "Tegnap",
     rec_loading: "Betöltés…",
+    rec_copying: "Másolás a kameráról…",
     rec_failed: "A felvétel nem játszható le",
     rec_none: "Nincs felvétel",
     rec_error: "A felvételek nem érhetők el: {e}",

@@ -153,6 +153,7 @@ export default {
     rec_today: "Днес",
     rec_yesterday: "Вчера",
     rec_loading: "Зареждане…",
+    rec_copying: "Копиране от камерата…",
     rec_failed: "Записът не можа да бъде пуснат",
     rec_none: "Няма записи",
     rec_error: "Записите не са налични: {e}",

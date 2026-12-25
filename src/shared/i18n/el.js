@@ -153,6 +153,7 @@ export default {
     rec_today: "Σήμερα",
     rec_yesterday: "Χθες",
     rec_loading: "Φόρτωση…",
+    rec_copying: "Αντιγραφή από την κάμερα…",
     rec_failed: "Δεν ήταν δυνατή η αναπαραγωγή της εγγραφής",
     rec_none: "Καμία εγγραφή",
     rec_error: "Οι εγγραφές δεν είναι διαθέσιμες: {e}",

@@ -153,6 +153,7 @@ export default {
     rec_today: "Astăzi",
     rec_yesterday: "Ieri",
     rec_loading: "Se încarcă…",
+    rec_copying: "Se copiază de pe cameră…",
     rec_failed: "Această înregistrare nu a putut fi redată",
     rec_none: "Nicio înregistrare",
     rec_error: "Înregistrări indisponibile: {e}",

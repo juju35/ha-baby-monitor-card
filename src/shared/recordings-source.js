@@ -109,6 +109,25 @@ export function bmRecTapo(hass, entity) {
   return entry ? { path: `${BM_REC_TAPO}/${entry}`, dayFormat: '', fileFormat: '', found: true } : null;
 }
 
+// Tapo Cameras copies a recording from the camera when it is asked for, and answers once it is whole: 25 s or so for
+// 1:40. A player may give up on an address silent for that long (Safari): it is only given one that answers at once.
+export const bmRecCopied = (id) => String(id).startsWith(`${BM_REC_TAPO}/`);
+export async function bmRecReady(url, signal) {
+  for (let left = 2; ; left--) {
+    let status = 0;
+    try {
+      const res = await fetch(url, { headers: { Range: 'bytes=0-1' }, signal });
+      status = res.status;
+      res.body?.cancel().catch(() => {});
+      if (res.ok) return;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+    }
+    // Cut by the time limit of the browser or of a reverse proxy: the copy goes on meanwhile, asked for again
+    if (!left || (status && status !== 504)) throw new Error(`HTTP ${status}`);
+  }
+}
+
 // The cameras Tapo Cameras lists (those with an SD card), asked once per page, and again after a while without any (a
 // version that has no recordings, Home Assistant still starting). The cameras themselves are not asked anything.
 let bmRecTapoList = null;

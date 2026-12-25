@@ -153,6 +153,7 @@ export default {
     rec_today: "Vandaag",
     rec_yesterday: "Gisteren",
     rec_loading: "Laden…",
+    rec_copying: "Kopiëren van de camera…",
     rec_failed: "Deze opname kon niet worden afgespeeld",
     rec_none: "Geen opname",
     rec_error: "Opnamen niet beschikbaar: {e}",

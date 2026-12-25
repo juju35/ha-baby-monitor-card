@@ -153,6 +153,7 @@ export default {
     rec_today: "Dnes",
     rec_yesterday: "Včera",
     rec_loading: "Načítání…",
+    rec_copying: "Kopírování z kamery…",
     rec_failed: "Tento záznam nelze přehrát",
     rec_none: "Žádný záznam",
     rec_error: "Záznamy nedostupné: {e}",

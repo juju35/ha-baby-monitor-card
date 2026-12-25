@@ -153,6 +153,7 @@ export default {
     rec_today: "I dag",
     rec_yesterday: "I går",
     rec_loading: "Laddar…",
+    rec_copying: "Kopierar från kameran…",
     rec_failed: "Inspelningen kunde inte spelas upp",
     rec_none: "Ingen inspelning",
     rec_error: "Inspelningar otillgängliga: {e}",
