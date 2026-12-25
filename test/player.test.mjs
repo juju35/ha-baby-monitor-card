@@ -240,10 +240,16 @@ test("a WebRTC that fails: HLS alone, then WebRTC tried behind it, which takes o
     s._tryRtc();
     says(s.lastChild, true);
     out.push(tags());
+    // Its HLS stops during a trial: HLS again, alone
+    says(s.firstChild, false);
+    s._tryRtc();
+    out.push(tags());
+    says(s.firstChild, false);
+    out.push(tags());
     s.remove();
     return out;
   });
   await page.close();
   const [rtc, hls] = ["ha-web-rtc-player", "ha-hls-player"];
-  assert.deepEqual(r, [rtc, hls, "", hls, `${hls},${rtc}`, hls, hls, rtc]);
+  assert.deepEqual(r, [rtc, hls, "", hls, `${hls},${rtc}`, hls, hls, rtc, `${hls},${rtc}`, hls]);
 });
