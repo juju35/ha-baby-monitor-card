@@ -153,6 +153,7 @@ export default {
     rec_today: "Today",
     rec_yesterday: "Yesterday",
     rec_loading: "Loading…",
+    rec_copying: "Copying from the camera…",
     rec_failed: "This recording could not be played",
     rec_none: "No recording",
     rec_error: "Recordings unavailable: {e}",

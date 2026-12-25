@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.1 - 2026-12-25
+
+### Fixes
+
+- **Recordings of Tapo Cameras** (ha-tapo) that could never start in some browsers: the player is given a recording once it is copied from the camera, which takes 25 s or so for 1:40, instead of waiting on a silent address. *Copying from the camera…* says so meanwhile, and a copy cut by a time limit on the way is asked for again.
+
 ## 1.11.0 - 2026-12-24
 
 ### Features

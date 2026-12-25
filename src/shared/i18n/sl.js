@@ -153,6 +153,7 @@ export default {
     rec_today: "Danes",
     rec_yesterday: "Včeraj",
     rec_loading: "Nalaganje…",
+    rec_copying: "Kopiranje s kamere…",
     rec_failed: "Tega posnetka ni mogoče predvajati",
     rec_none: "Ni posnetkov",
     rec_error: "Posnetki niso na voljo: {e}",

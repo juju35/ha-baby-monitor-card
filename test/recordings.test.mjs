@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { load } from "./load.mjs";
 
-const { bmRecDayOf, bmRecTimes, bmRecPath, bmRecConf, bmRecTapo, bmRecDays, bmRecClips, bmRecAt, bmRecSources } = load();
+const { bmRecDayOf, bmRecTimes, bmRecPath, bmRecConf, bmRecTapo, bmRecDays, bmRecClips, bmRecAt, bmRecSources, bmRecCopied, bmRecReady } = load();
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const hms = (h, m, s = 0) => h * 3600 + m * 60 + s;
 
@@ -94,4 +94,32 @@ test("Tapo Cameras: a camera's own recordings are found once its media source li
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(told, 1);
   assert.equal(bmRecSources(hass, cams, () => told++)[0].path, "media-source://tapo_cameras/ENTRY");
+});
+
+test("Tapo Cameras: a recording is given to the player once copied, asked for again when cut on the way", async () => {
+  assert.ok(bmRecCopied("media-source://tapo_cameras/ENTRY/2026-12-22/1-2"));
+  assert.ok(!bmRecCopied("media-source://media_source/local/a.mp4"));
+  let answers = [];
+  let asked = 0;
+  globalThis.fetch = async (_url, { signal }) => {
+    asked++;
+    signal.throwIfAborted();
+    const a = answers.shift();
+    if (a === "cut") throw new TypeError("Load failed");
+    return { ok: a < 300, status: a };
+  };
+  const ready = async (list, signal = new AbortController().signal) => {
+    answers = [...list];
+    asked = 0;
+    await bmRecReady("/r.mp4", signal);
+    return asked;
+  };
+  assert.equal(await ready([206]), 1);
+  assert.equal(await ready(["cut", 504, 206]), 3, "the time limit of the browser, then of a proxy");
+  await assert.rejects(ready([502, 206]), /502/, "the camera gave up: not asked again");
+  assert.equal(asked, 1);
+  await assert.rejects(ready(["cut", "cut", "cut", 206]));
+  assert.equal(asked, 3);
+  await assert.rejects(ready(["cut", 206], AbortSignal.abort()), "another one chosen meanwhile");
+  assert.equal(asked, 1);
 });
