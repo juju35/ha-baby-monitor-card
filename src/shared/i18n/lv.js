@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Apakšvirsraksts (istabas klimats)",
     ed_show_video: "Video",
     ed_show_tonight: "Sadaļa Šonakt",
+    ed_recordings_admin_only: "Ieraksti tikai administratoriem",
+    ed_recordings_admin_only_helper: "Home Assistant multivides pārlūks tos joprojām rāda visiem lietotājiem.",
     ed_illustration: "Ilustrācija",
     ed_animations: "Animācijas",
     ed_illustration_style: "Ilustrācijas zīmējums",

@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Subtitlu (climatul camerei)",
     ed_show_video: "Video",
     ed_show_tonight: "Secțiunea Noaptea aceasta",
+    ed_recordings_admin_only: "Înregistrări doar pentru administratori",
+    ed_recordings_admin_only_helper: "Browserul media din Home Assistant le afișează în continuare tuturor utilizatorilor.",
     ed_illustration: "Ilustrație",
     ed_animations: "Animații",
     ed_illustration_style: "Desenul ilustrației",

@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Підзаголовок (клімат у кімнаті)",
     ed_show_video: "Відео",
     ed_show_tonight: "Розділ Цієї ночі",
+    ed_recordings_admin_only: "Записи лише для адміністраторів",
+    ed_recordings_admin_only_helper: "Медіабраузер Home Assistant і далі показує їх усім користувачам.",
     ed_illustration: "Ілюстрація",
     ed_animations: "Анімації",
     ed_illustration_style: "Малюнок ілюстрації",

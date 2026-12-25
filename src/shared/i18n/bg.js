@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Подзаглавие (климат в стаята)",
     ed_show_video: "Видео",
     ed_show_tonight: "Раздел Тази нощ",
+    ed_recordings_admin_only: "Записи само за администратори",
+    ed_recordings_admin_only_helper: "Медийният браузър на Home Assistant продължава да ги показва на всички потребители.",
     ed_illustration: "Илюстрация",
     ed_animations: "Анимации",
     ed_illustration_style: "Рисунка на илюстрацията",

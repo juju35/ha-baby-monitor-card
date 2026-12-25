@@ -89,6 +89,8 @@ export default {
     ed_show_subtitle: "Podtytuł (klimat w pokoju)",
     ed_show_video: "Wideo",
     ed_show_tonight: "Sekcja Dziś w nocy",
+    ed_recordings_admin_only: "Nagrania tylko dla administratorów",
+    ed_recordings_admin_only_helper: "Przeglądarka multimediów Home Assistant nadal pokazuje je wszystkim użytkownikom.",
     ed_illustration: "Ilustracja",
     ed_animations: "Animacje",
     ed_illustration_style: "Rysunek ilustracji",
