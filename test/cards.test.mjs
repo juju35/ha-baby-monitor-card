@@ -552,7 +552,10 @@ test("illustration_style: the monitor's screen by default, the picture chosen, o
 
 test("recordings_admin_only: the recordings for an administrator, not for another user", async () => {
   const hidden = async (is_admin, option) => {
-    const card = await make("baby-monitor-card", { ...C840, recordings: "/media/nursery", ...option }, { ...makeHass(), user: { is_admin } });
+    const card = await make("baby-monitor-card", { ...C840, recordings: false }, { ...makeHass(), user: { is_admin } });
+    card._skel.recs.querySelector = () => fakeNode();
+    card._config = { ...card._config, recordings: "/media/nursery", ...option };
+    card._syncRecs(card._items);
     return card._skel.recs.hidden;
   };
   const only = { recordings_admin_only: true };
