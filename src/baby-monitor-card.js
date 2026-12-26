@@ -65,6 +65,219 @@ const bmLoadStream = (entity) => {
   return bmStreamLoad;
 };
 
+// ── Frigate (as on ha-camera) ──
+// The `frigate:` options. player: auto (Home Assistant's player, which the Frigate integration already connects to
+// Frigate's go2rtc; Frigate's own sub-stream, sd_stream, for SD), frigate (always Frigate's go2rtc, through the
+// integration's proxy) or home_assistant (never). instance: the Frigate client id, else the camera's own.
+const BM_FRIGATE_DEFAULTS = { player: "auto", sd_stream: "{camera}_sub", instance: "" };
+const BM_PLAYERS = ["auto", "frigate", "home_assistant"];
+// The streams of a Frigate camera played straight from Frigate: { path, hd, sd }, a null one by Home Assistant's player.
+// Null for the other cameras.
+const bmFrigate = (hass, id, config) => {
+  const at = hass?.states?.[id]?.attributes ?? {};
+  const platform = hass?.entities?.[id]?.platform;
+  if (platform ? platform !== "frigate" : !(at.camera_name && at.client_id)) return null;
+  const fc = { ...BM_FRIGATE_DEFAULTS, ...config?.frigate };
+  if (fc.player === "home_assistant") return null;
+  const name = at.camera_name || id.replace(/^camera\./, "");
+  return {
+    path: `/api/frigate/${encodeURIComponent(fc.instance || at.client_id || "frigate")}/webrtc/api/ws`,
+    hd: fc.player === "frigate" ? name : null,
+    sd: fc.sd_stream ? String(fc.sd_stream).replace("{camera}", name) : null,
+  };
+};
+// What BmCameraStream plays from Frigate, or null: Home Assistant's player.
+const bmFrigateSource = (frigate, sd) => {
+  const stream = (sd && frigate?.sd) || frigate?.hd;
+  return stream ? { key: `${frigate.path}?src=${stream}`, path: frigate.path, stream } : null;
+};
+// The HD / SD choice of this browser, for the Frigate cameras (the others keep it in their own select)
+const BM_QUALITY_KEY = "baby-monitor-card-quality";
+
+// A Frigate camera's stream straight from Frigate's go2rtc: WebRTC negotiated over go2rtc's WebSocket, through the
+// Frigate integration's proxy, on a path signed by Home Assistant (a browser WebSocket carries no token). A session
+// that brings no picture within BM_FRIGATE_TIMEOUT_MS says so (bm-frigate-failed): Home Assistant's player instead.
+const BM_FRIGATE_TIMEOUT_MS = 15000;
+// The sources that brought no picture → when, left out for BM_FRIGATE_FORGET_MS
+const BM_FRIGATE_FORGET_MS = 300000;
+const bmFrigateFailed = new Map();
+class BmFrigatePlayer extends HTMLElement {
+  static elementProperties = new Map([["hass", {}]]);
+
+  constructor() {
+    super();
+    this._video = document.createElement("video");
+    this._video.muted = true;
+    this._video.autoplay = true;
+    this._video.playsInline = true;
+    this._video.setAttribute("playsinline", "");
+    this._video.style.cssText = "display: block; width: 100%; height: 100%; max-height: var(--video-max-height, none);";
+    this._video.addEventListener("loadeddata", () => this._loaded());
+    this._run = 0;
+    this._apply();
+  }
+
+  get hass() {
+    return this._hass;
+  }
+  set hass(v) {
+    this._hass = v;
+    if (this.isConnected && !this._pc && !this._starting && !this._failed) this._start();
+  }
+  get source() {
+    return this._source;
+  }
+  set source(v) {
+    this._source = v;
+  }
+  get muted() {
+    return this._video.muted;
+  }
+  set muted(v) {
+    this._video.muted = !!v;
+  }
+  set posterUrl(v) {
+    if (v) this._video.poster = v;
+  }
+  get updateComplete() {
+    return Promise.resolve(true);
+  }
+
+  get fitMode() {
+    return this._fit;
+  }
+  set fitMode(v) {
+    this._fit = v;
+    this._apply();
+  }
+
+  _apply() {
+    this._video.style.objectFit = this._fit || "contain";
+  }
+
+  connectedCallback() {
+    if (!this._video.isConnected) this.append(this._video);
+    this._start();
+  }
+
+  disconnectedCallback() {
+    this._close();
+  }
+
+  _close() {
+    this._run++;
+    // A session given up while its path was being signed: the next one may start
+    this._starting = false;
+    clearTimeout(this._timer);
+    this._timer = null;
+    if (this._ws) {
+      this._ws.onopen = this._ws.onmessage = this._ws.onerror = this._ws.onclose = null;
+      try {
+        this._ws.close();
+      } catch (_e) {
+        // already closed
+      }
+    }
+    this._ws = null;
+    this._pc?.close();
+    this._pc = null;
+    this._video.srcObject = null;
+    // Put back on the page, its picture is waited for again: _loaded() then stops the new timer
+    this._shown = false;
+  }
+
+  _fail() {
+    if (this._failed) return;
+    this._failed = true;
+    this._close();
+    this.dispatchEvent(new Event("bm-frigate-failed", { bubbles: true }));
+  }
+
+  _loaded() {
+    if (this._shown) return;
+    this._shown = true;
+    clearTimeout(this._timer);
+    const media = this._video.srcObject;
+    this.dispatchEvent(new Event("load", { bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent("streams", {
+        detail: { hasAudio: !!media?.getAudioTracks?.().length, hasVideo: true },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  async _start() {
+    const src = this._source;
+    if (!this._hass?.callWS || !src || this._pc || this._starting || this._failed || !this.isConnected) return;
+    if (typeof RTCPeerConnection !== "function" || typeof WebSocket !== "function") {
+      this._fail();
+      return;
+    }
+    this._starting = true;
+    const run = ++this._run;
+    this._timer = setTimeout(() => this._fail(), BM_FRIGATE_TIMEOUT_MS);
+    try {
+      const { path } = await this._hass.callWS({
+        type: "auth/sign_path",
+        path: `${src.path}?src=${encodeURIComponent(src.stream)}`,
+        expires: 300,
+      });
+      if (run !== this._run) return;
+      const http = this._hass.hassUrl ? this._hass.hassUrl(path) : new URL(path, location.href).href;
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+      this._pc = pc;
+      pc.addTransceiver("video", { direction: "recvonly" });
+      pc.addTransceiver("audio", { direction: "recvonly" });
+      const media = new MediaStream();
+      pc.ontrack = (ev) => {
+        media.addTrack(ev.track);
+        if (this._video.srcObject !== media) this._video.srcObject = media;
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "failed") this._fail();
+      };
+      const ws = new WebSocket(http.replace(/^http/, "ws"));
+      this._ws = ws;
+      const send = (type, value) => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type, value }));
+      };
+      pc.onicecandidate = (ev) => send("webrtc/candidate", ev.candidate ? ev.candidate.candidate : "");
+      ws.onopen = async () => {
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          send("webrtc/offer", offer.sdp);
+        } catch (_e) {
+          this._fail();
+        }
+      };
+      ws.onmessage = (ev) => {
+        let msg;
+        try {
+          msg = JSON.parse(ev.data);
+        } catch (_e) {
+          return;
+        }
+        if (msg.type === "webrtc/answer") pc.setRemoteDescription({ type: "answer", sdp: msg.value }).catch(() => this._fail());
+        else if (msg.type === "webrtc/candidate" && msg.value) pc.addIceCandidate({ candidate: msg.value, sdpMid: "0" }).catch(() => {});
+        else if (msg.type === "error") this._fail();
+      };
+      ws.onerror = () => this._fail();
+      // go2rtc keeps the socket open for the session: closed before the picture, the stream is not there
+      ws.onclose = () => {
+        if (!this._shown) this._fail();
+      };
+    } catch (_e) {
+      if (run === this._run) this._fail();
+    } finally {
+      if (run === this._run) this._starting = false;
+    }
+  }
+}
+if (!customElements.get("bm-frigate-player")) customElements.define("bm-frigate-player", BmFrigatePlayer);
+
 // The card's player. Home Assistant's own (ha-camera-stream) starts HLS and WebRTC side by side and keeps the one that
 // loads: two sessions per camera (a Tapo camera allows very few), and the picture changes size as each player takes
 // over. A camera that offers WebRTC plays it alone here (ha-web-rtc-player, one session in go2rtc), its last still as
@@ -91,6 +304,13 @@ class BmCameraStream extends HTMLElement {
     this._alone = new Set(); // entities whose HLS stopped during a trial: one session at a time
     this._tries = 0;
     this._player = null;
+    this._frigate = null;
+    this.addEventListener("bm-frigate-failed", (ev) => {
+      ev.stopPropagation();
+      if (ev.target !== this._player || !this._frigate) return;
+      bmFrigateFailed.set(this._frigate.key, Date.now());
+      this._sync();
+    });
     this.addEventListener("streams", (ev) => {
       const none = ev.detail?.hasVideo === false;
       if (this._trial && ev.target === this._trial) {
@@ -127,6 +347,15 @@ class BmCameraStream extends HTMLElement {
     if (v === this._obj) return;
     if (!v && this._obj) this._forget(this._obj.entity_id);
     this._obj = v;
+    this._sync();
+  }
+  // A Frigate source (bmFrigateSource), or null: Home Assistant's player.
+  get frigate() {
+    return this._frigate;
+  }
+  set frigate(v) {
+    if ((v?.key ?? null) === (this._frigate?.key ?? null)) return;
+    this._frigate = v ?? null;
     this._sync();
   }
   get hass() {
@@ -277,6 +506,18 @@ class BmCameraStream extends HTMLElement {
     const obj = this._obj;
     const id = obj?.entity_id;
     const live = !!id && (obj.attributes?.supported_features & BM_STREAM_FEATURE) !== 0;
+    const f = this._frigate;
+    if (live && f && !(Date.now() - bmFrigateFailed.get(f.key) < BM_FRIGATE_FORGET_MS)) {
+      const p = this._player;
+      if (p?.localName !== "bm-frigate-player" || p.source.key !== f.key) {
+        const player = document.createElement("bm-frigate-player");
+        player.source = f;
+        const still = obj.attributes?.entity_picture;
+        if (still) player.posterUrl = this._hass?.hassUrl ? this._hass.hassUrl(still) : still;
+        this._use(player);
+      }
+      return;
+    }
     const rtc = live && !this._failed.has(id) ? this._webRtc(id) : false;
     if (rtc === undefined) {
       this._use(null); // nothing until the camera says what it offers: no HLS session for nothing
@@ -966,7 +1207,7 @@ class BabyMonitorCard extends RcCard {
     if (!vs) return;
     const cam = m.s("camera");
     const mode = this._videoMode(m);
-    const key = mode === "none" ? "none" : `${mode}:${cam.entity_id}:${m.s("quality")?.state ?? ""}`;
+    const key = mode === "none" ? "none" : `${mode}:${cam.entity_id}:${m.s("quality")?.state ?? ""}:${this._frigateSource(m)?.key ?? ""}`;
     // Nothing to see any more (offline, privacy): the whole picture when it comes back
     if (mode === "none" && this._pic?.k > 1) this._pic.reset();
     if (key !== this._streamKey) {
@@ -999,6 +1240,7 @@ class BabyMonitorCard extends RcCard {
     const cam = m.s("camera");
     if (this._player && cam) {
       this._player.hass = this._hass;
+      this._player.frigate = this._frigateSource(m);
       this._player.stateObj = cam;
       this._player.muted = this._muted !== false;
       this._player.controls = false;
@@ -1022,13 +1264,17 @@ class BabyMonitorCard extends RcCard {
   }
 
   // HD / SD as a two-way switch (ha-camera-card's): both options shown, the current one raised. For a camera whose
-  // quality select switches its own stream (Tapo Cameras), so every viewer gets the choice.
+  // quality select switches its own stream (Tapo Cameras), so every viewer gets the choice; for a Frigate camera, its
+  // sub-stream, for this browser alone (Frigate reads the camera itself: the select would change nothing here).
   _qualitySeg(m) {
-    const s = m.s("quality");
-    if (!s || bmGone(s)) return "";
-    const opts = (s.attributes?.options ?? []).map((o) => String(o).toLowerCase());
-    if (!opts.includes("hd") || !opts.includes("sd")) return "";
-    const hd = String(s.state).toLowerCase() !== "sd";
+    let hd = !this._sdOn();
+    if (!this._frigate(m)?.sd) {
+      const s = m.s("quality");
+      if (!s || bmGone(s)) return "";
+      const opts = (s.attributes?.options ?? []).map((o) => String(o).toLowerCase());
+      if (!opts.includes("hd") || !opts.includes("sd")) return "";
+      hd = String(s.state).toLowerCase() !== "sd";
+    }
     const opt = (q, on) =>
       `<span class="opt${on ? " on" : ""}" data-v="quality" data-quality="${q}" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}">${q.toUpperCase()}</span>`;
     return `<span class="seg" role="radiogroup" title="${rcEsc(this._t("quality"))}" aria-label="${rcEsc(this._t("quality"))}">${opt("hd", hd)}${opt("sd", !hd)}</span>`;
@@ -1057,7 +1303,39 @@ class BabyMonitorCard extends RcCard {
     return seg ? `<div class="srow">${seg}${sub}</div>` : sub;
   }
 
+  _frigate(m) {
+    return bmFrigate(this._hass, m.roles.camera, this._config);
+  }
+
+  _frigateSource(m) {
+    return bmFrigateSource(this._frigate(m), this._sdOn());
+  }
+
+  _sdOn() {
+    if (this._sd === undefined) {
+      try {
+        this._sd = localStorage.getItem(BM_QUALITY_KEY) === "sd";
+      } catch {
+        this._sd = false; // No storage: HD, until it is switched
+      }
+    }
+    return this._sd;
+  }
+
   _setQuality(m, q) {
+    if (this._frigate(m)?.sd) {
+      if (this._sdOn() === (q === "sd")) return;
+      if (this._full) this._before ??= { sd: this._sd };
+      this._sd = q === "sd";
+      try {
+        if (!this._full) localStorage.setItem(BM_QUALITY_KEY, q);
+      } catch {
+        // Not kept
+      }
+      this._sig = null;
+      this._render();
+      return;
+    }
     const s = m.s("quality");
     const option = (s?.attributes?.options ?? []).find((o) => String(o).toLowerCase() === q);
     if (!option || String(s.state).toLowerCase() === q) return;
@@ -1074,6 +1352,12 @@ class BabyMonitorCard extends RcCard {
       if (!m || this._videoMode(m) !== "live") return;
       const s = m.s("quality");
       const q = String(this._config.fullscreen_quality ?? "").toLowerCase();
+      if (this._frigate(m)?.sd) {
+        if (this._before || !["hd", "sd"].includes(q) || this._sdOn() === (q === "sd")) return;
+        this._before = { sd: this._sd };
+        this._sd = q === "sd";
+        return;
+      }
       const option = (s?.attributes?.options ?? []).find((o) => String(o).toLowerCase() === q);
       if (!option || bmGone(s) || this._before || String(s.state).toLowerCase() === q) return;
       this._before = { entity_id: m.roles.quality, option: s.state };
@@ -1088,6 +1372,12 @@ class BabyMonitorCard extends RcCard {
     }
     const before = this._before;
     this._before = null;
+    if ("sd" in before) {
+      this._sd = before.sd;
+      this._sig = null;
+      if (!now) this._render();
+      return;
+    }
     rcCall(this._hass, "select", "select_option", before);
   }
 
@@ -1734,14 +2024,25 @@ const bmSchema = (booleans) => (lang, _hass, config) => [
   ...(config?.recordings === false ? [] : rcBooleans("recordings_admin_only")),
   { name: "night_start", selector: { time: {} } },
   { name: "noise_threshold", selector: { number: { min: 20, max: 120, step: 1, unit_of_measurement: "dB", mode: "box" } } },
+  // Frigate cameras: the player and the SD sub-stream (`instance` in YAML)
+  {
+    type: "expandable",
+    name: "frigate",
+    icon: "mdi:cctv",
+    schema: [
+      { name: "player", selector: { select: { mode: "dropdown", options: BM_PLAYERS.map((value) => ({ value, label: rcT(BM_I18N, lang, `ed_player_${value}`) })) } } },
+      { name: "sd_stream", selector: { text: {} } },
+    ],
+  },
   ...rcAdvanced(BM_I18N, lang, "entities", "ideal_temperature", "ideal_humidity", "language"),
 ];
 
-const BM_HELPERS = ["device", "title", "live", "fullscreen_quality", "overlay_timeout", "recordings", "recordings_admin_only", "night_start", "noise_threshold", "zoom", "entities", "ideal_temperature", "ideal_humidity", "language"];
+const BM_HELPERS = ["player", "sd_stream", "device", "title", "live", "fullscreen_quality", "overlay_timeout", "recordings", "recordings_admin_only", "night_start", "noise_threshold", "zoom", "entities", "ideal_temperature", "ideal_humidity", "language"];
 
 const BabyMonitorCardEditor = rcEditor({
   card: BabyMonitorCard,
   helpers: BM_HELPERS,
+  nested: { frigate: BM_FRIGATE_DEFAULTS },
   schema: bmSchema(["show_title", "show_subtitle", "show_video", "live", "ptz", "show_tonight", "illustration", "animations"]),
 });
 
@@ -2057,6 +2358,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
       if (this._pop !== pop || pop.state !== "connecting") return;
       const player = document.createElement("bm-camera-stream");
       player.hass = this._hass;
+      player.frigate = bmFrigateSource(bmFrigate(this._hass, pop.entity, this._config), this._sdOn());
       player.stateObj = this._hass.states[pop.entity];
       player.muted = pop.muted;
       player.controls = false;
@@ -2176,6 +2478,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
 const BabyMonitorMiniCardEditor = rcEditor({
   card: BabyMonitorMiniCard,
   helpers: BM_HELPERS,
+  nested: { frigate: BM_FRIGATE_DEFAULTS },
   schema: bmSchema(["show_title", "show_subtitle", "show_video", "live", "ptz", "show_tonight", "illustration", "animations", "zoom"]),
 });
 
