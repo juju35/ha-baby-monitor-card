@@ -164,7 +164,8 @@ export const rcListIds = (list) => (Array.isArray(list) ? list.map((e) => (typeo
 export const rcListKeep = (ids, before) =>
   Array.isArray(ids) ? ids.map((id) => (Array.isArray(before) ? before.find((e) => typeof e === "object" && e?.entity === id) : undefined) ?? id) : ids;
 
-export const rcEditor = ({ card, helpers, schema, autos = {} }) => {
+// `nested` maps an option that is an object to its defaults: shown in the form, and only what differs is written.
+export const rcEditor = ({ card, helpers, schema, autos = {}, nested = {} }) => {
   const i18n = card.i18n;
   const defaults = { show_title: true, ...Object.fromEntries(Object.entries(card.defaults).filter(([, v]) => !Array.isArray(v))) };
   return class extends HTMLElement {
@@ -188,6 +189,10 @@ export const rcEditor = ({ card, helpers, schema, autos = {} }) => {
         this._form.addEventListener("value-changed", (ev) => {
           const config = { ...ev.detail.value };
           for (const k of RC_ENTITY_LISTS) if (k in config) config[k] = rcListKeep(config[k], this._config[k]);
+          for (const [k, base] of Object.entries(nested)) {
+            const own = Object.entries(config[k] ?? {}).filter(([name, v]) => v !== "" && v != null && v !== base[name]);
+            config[k] = own.length ? Object.fromEntries(own) : undefined;
+          }
           for (const k of Object.keys(config)) {
             const v = config[k];
             if (v === "" || v == null || (Array.isArray(v) && !v.length) || defaults[k] === v) delete config[k];
@@ -209,6 +214,7 @@ export const rcEditor = ({ card, helpers, schema, autos = {} }) => {
         const data = { ...defaults, ...this._config };
         for (const k of RC_ENTITY_LISTS) if (k in data) data[k] = rcListIds(data[k]);
         for (const [k, auto] of Object.entries(autos)) data[k] ??= auto(h, this._config);
+        for (const [k, base] of Object.entries(nested)) data[k] = { ...base, ...this._config[k] };
         return data;
       });
       // The language's texts are filled in place once its file has loaded (scripts/i18n-split.mjs): how many there

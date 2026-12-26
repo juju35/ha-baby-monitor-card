@@ -94,8 +94,8 @@ No capture that serves no purpose: every file in `screenshots/` is shown in the 
 Any feature or bug fix on the camera view (streams, fullscreen, zoom, controls over the image, gestures, pan & tilt, sound,
 picture in picture, recordings timeline) made in one of them is carried over to the other three **in the same session, without being asked**:
 - **ha-camera**: the card and the Cameras panel: a grid of live streams, fullscreen, pan & tilt — `src/home-camera-card/` (`card.js`, `tile-zoom.js`, `tile-idle.js`, `player-popup.js`, `recordings.js`, `recordings-source.js`)
-- **ha-baby-monitor-card** (this repo): one camera, live, with fullscreen and pan / tilt; the camera's own quality select — `src/baby-monitor-card.js`, `src/shared/video-zoom.js`, `src/shared/video-idle.js`, `src/shared/recordings.js`, `src/shared/recordings-source.js`
-- **ha-second-home**: the cameras of the panel's Security card: still pictures refreshed every 10 s, no live stream nor fullscreen (Home Assistant's dialog plays them) — `src/second-home-panel/` (`camera-zoom.js`, `panel.js`, `tabs.js`, `recordings.js`, `recordings-source.js`)
+- **ha-baby-monitor-card** (this repo): one camera, live, with fullscreen and pan / tilt; the camera's own quality select, or Frigate's sub-stream — `src/baby-monitor-card.js`, `src/shared/video-zoom.js`, `src/shared/video-idle.js`, `src/shared/recordings.js`, `src/shared/recordings-source.js`
+- **ha-second-home**: the cameras of the panel's Security card: still pictures refreshed every 10 s, a Live button on the big one for the Frigate cameras, no fullscreen (Home Assistant's dialog plays the others) — `src/second-home-panel/` (`camera-zoom.js`, `camera-frigate.js`, `panel.js`, `tabs.js`, `recordings.js`, `recordings-source.js`)
 - **ha-security-panel**: the cameras of the panel's overview and Cameras tab: live streams, fullscreen, pan & tilt, copied from ha-camera — `src/security-panel/camera/` (`wall.js`, `zoom.js`, `styles.js`, `entity-discovery.js`, `frigate.js`)
 
 1. Before coding, look for the same code or the same bug in the other three (attach or clone `juju35/<repo>` when it is missing).
