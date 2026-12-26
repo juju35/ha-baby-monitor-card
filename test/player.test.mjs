@@ -316,9 +316,18 @@ test("the label of the picture: Live once the stream shows, Connecting before an
     await says(player, "load");
     await says(video, "emptied");
     await says(video, "playing");
-    return { out, same: full.shadowRoot.querySelector("ha-camera-stream") === player, players: window.__players };
+    const same = full.shadowRoot.querySelector("ha-camera-stream") === player;
+    // HD / SD: another stream, which connects in its turn
+    const id = "select.nursery_stream_quality";
+    const st = full._hass.states[id];
+    full.hass = { ...full._hass, states: { ...full._hass.states, [id]: { ...st, state: st.attributes.options.find((o) => o !== st.state) } } };
+    await frames();
+    out.push(label());
+    const other = full.shadowRoot.querySelector("ha-camera-stream");
+    await says(other, "load");
+    return { out, same, changed: other !== player, players: window.__players };
   });
-  assert.deepEqual(r, { out: ["Connecting…", "Live", "Connecting…", "Live"], same: true, players: 1 });
+  assert.deepEqual(r, { out: ["Connecting…", "Live", "Connecting…", "Live", "Connecting…", "Live"], same: true, changed: true, players: 1 });
   await page.close();
 });
 

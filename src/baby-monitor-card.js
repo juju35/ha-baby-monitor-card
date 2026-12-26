@@ -1123,8 +1123,9 @@ class BabyMonitorCard extends RcCard {
     k.vid.hidden = !shown;
     k.vid.className = `vid${this._full ? " full" : ""}${this._pseudo ? " pseudo" : ""}`;
     this._topLayer(k.vid, this._pseudo);
-    k.vctl.innerHTML = shown ? this._videoControls(m) : "";
+    // The stream first: the label over it says whether this very player shows it
     this._syncStream(m);
+    k.vctl.innerHTML = shown ? this._videoControls(m) : "";
     if (this._config.navigation_path) {
       const h = k.top.querySelector(".head");
       if (h) rcBindNav(h, this._config.navigation_path);
