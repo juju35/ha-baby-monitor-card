@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.1 - 2026-12-26
+
+### Fixes
+
+- **Recordings**: four texts were missing. A folder without recordings said *rec_no_days*, the favourites without any *rec_no_favs*, and the day and the position had no name for screen readers.
+- **Fullscreen**: a double click on its button left the browser in fullscreen with the card's small buttons. It now opens once.
+- The live video no longer stops in fullscreen when the page under it closes up and scrolls the card out.
+
 ## 1.12.0 - 2026-12-26
 
 ### Features

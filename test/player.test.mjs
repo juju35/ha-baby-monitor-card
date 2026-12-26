@@ -253,3 +253,42 @@ test("a WebRTC that fails: HLS alone, then WebRTC tried behind it, which takes o
   const [rtc, hls] = ["ha-web-rtc-player", "ha-hls-player"];
   assert.deepEqual(r, [rtc, hls, "", hls, `${hls},${rtc}`, hls, hls, rtc, `${hls},${rtc}`, hls]);
 });
+
+test("fullscreen: a double click opens it once; the video goes on while the page under it scrolls the card out", { skip }, async () => {
+  const page = await harness.openServedPage(browser, { theme: "light", width: 400, script: mock.pageScript("calm") });
+  const { hass, config } = mock.setup({ scene: "calm", theme: "light", config: { animations: false } });
+  const r = await page.evaluate(
+    async ({ hass, config, stub }) => {
+      new Function(stub)();
+      const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+      const el = document.createElement("baby-monitor-card");
+      el.setConfig({ type: "custom:baby-monitor-card", ...config });
+      el.hass = { ...hass, language: "en", locale: { language: "en" }, themes: {}, callService: async () => {}, callWS: window.__ws };
+      document.getElementById("root").replaceChildren(el);
+      await wait(200);
+      const full = () => [!!el._full, !!document.fullscreenElement];
+      const button = () => el.shadowRoot.querySelector('[data-v="full"]');
+      const out = [];
+      button().click();
+      button().click();
+      await wait(400);
+      out.push(full());
+      const player = el._player;
+      const seen = (on) => {
+        el._onScreen = on;
+        el._setVisible();
+      };
+      seen(false);
+      out.push(el._player === player);
+      button().click();
+      await wait(400);
+      out.push(full(), el._player === player);
+      await wait(3000);
+      out.push(el._player);
+      return out;
+    },
+    { hass, config, stub: STUB },
+  );
+  await page.close();
+  assert.deepEqual(r, [[true, true], true, [false, false], true, null]);
+});

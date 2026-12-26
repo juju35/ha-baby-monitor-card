@@ -31,6 +31,8 @@ const BM_PTZ_HOLD_MS = 500;
 const BM_PTZ_REPEAT_MS = 350;
 // What `hide_overlay` may leave out of the video
 const BM_OVERLAY = ["live", "quality", "sound", "pip", "details", "full", "ptz", "preset", "light", "track", "siren"];
+// Out of fullscreen with the card out of the screen: the stream stops after this long (ms).
+const BM_BACK_MS = 3000;
 // The camera's still, when the video is not live: fetched again this often (ms).
 const BM_STILL_MS = 10 * 1000;
 
@@ -686,6 +688,7 @@ class BabyMonitorCard extends RcCard {
     window.addEventListener("keydown", this._onEscape);
     if (typeof IntersectionObserver === "function") {
       this._io ??= new IntersectionObserver((entries) => {
+        clearTimeout(this._backTimer);
         this._onScreen = entries.at(-1).isIntersecting;
         this._setVisible();
       });
@@ -713,6 +716,7 @@ class BabyMonitorCard extends RcCard {
     this._stillTimer = undefined;
     this._outside?.off();
     this._io?.disconnect();
+    clearTimeout(this._backTimer);
     document.removeEventListener("visibilitychange", this._onVisibility);
     document.removeEventListener("fullscreenchange", this._onFsChange);
     window.removeEventListener("keydown", this._onEscape);
@@ -1190,12 +1194,24 @@ class BabyMonitorCard extends RcCard {
     return this._config.live !== false && this._visible !== false ? "live" : "still";
   }
 
+  // In fullscreen, the page under the video closes up and may scroll the card out: it says nothing of what is seen.
   _setVisible() {
-    const visible = this._onScreen !== false && !document.hidden;
+    const visible = (this._onScreen !== false || !!this._full) && !document.hidden;
     if (visible === this._visible) return;
     this._visible = visible;
     this._sig = null;
     this._render();
+  }
+
+  // Out of fullscreen, the video is back in the page: the stream waits for the page to say where the card is now.
+  _backInPage() {
+    if (this._onScreen !== false) return;
+    this._onScreen = true;
+    clearTimeout(this._backTimer);
+    this._backTimer = setTimeout(() => {
+      this._onScreen = false;
+      this._setVisible();
+    }, BM_BACK_MS);
   }
 
   _dropStream() {
@@ -1615,7 +1631,12 @@ class BabyMonitorCard extends RcCard {
   }
 
   // Fullscreen: the browser's own on the video, else (iPhone) the video covering the screen; the screen stays awake.
-  async _toggleFull(on = !this._full) {
+  async _toggleFull(on) {
+    if (on === undefined) {
+      // A second click while the browser is still opening it: the same request
+      if (this._opensFull) return;
+      on = !this._full;
+    }
     // Escape or the button right after a tap: that tap does not turn it round again
     this._dropTap();
     // Fullscreen, in and out, starts from the whole picture
@@ -1624,7 +1645,20 @@ class BabyMonitorCard extends RcCard {
     if (on) {
       this._full = true;
       this._pseudo = !(vid?.requestFullscreen && document.fullscreenEnabled);
-      if (!this._pseudo) await vid.requestFullscreen().catch(() => (this._pseudo = true));
+      if (!this._pseudo) {
+        this._opensFull = true;
+        const refused = await vid.requestFullscreen().then(
+          () => false,
+          () => true,
+        );
+        this._opensFull = false;
+        // Closed meanwhile (the card left): the browser's too
+        if (!this._full) {
+          if (!refused) await document.exitFullscreen?.().catch(() => {});
+          return;
+        }
+        this._pseudo = refused;
+      }
       this._wake(true);
       this._fullQuality(true);
     } else {
@@ -1633,6 +1667,7 @@ class BabyMonitorCard extends RcCard {
       this._pseudo = false;
       this._wake(false);
       this._fullQuality(false);
+      this._backInPage();
     }
     this._idle?.wake();
     this._sig = null;
@@ -2285,9 +2320,9 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     super._act("live");
   }
 
-  async _toggleFull(on = !this._full) {
+  async _toggleFull(on) {
     await super._toggleFull(on);
-    if (on || !this._fromFolded) return;
+    if (this._full || !this._fromFolded) return;
     this._fromFolded = false;
     this._zoomed = false;
     this._sig = null;
