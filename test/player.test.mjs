@@ -292,3 +292,53 @@ test("fullscreen: a double click opens it once; the video goes on while the page
   await page.close();
   assert.deepEqual(r, [[true, true], true, [false, false], true, null]);
 });
+
+test("the label of the picture: Live once the stream shows, Connecting before and when it drops (juju35/ha-camera#127)", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    const { _config } = el;
+    const full = document.createElement("baby-monitor-card");
+    full.setConfig({ ..._config, type: "custom:baby-monitor-card" });
+    full.hass = el._hass;
+    document.getElementById("root").replaceChildren(full);
+    await frames();
+    const label = () => full.shadowRoot.querySelector(".vtl .lt").textContent;
+    const out = [label()];
+    const player = full.shadowRoot.querySelector("ha-camera-stream");
+    const video = document.createElement("video");
+    Object.defineProperty(video, "readyState", { value: 4 });
+    player.append(video);
+    const says = async (target, type) => {
+      target.dispatchEvent(new Event(type, { bubbles: type === "load", composed: true }));
+      await frames();
+      out.push(label());
+    };
+    await says(player, "load");
+    await says(video, "emptied");
+    await says(video, "playing");
+    return { out, same: full.shadowRoot.querySelector("ha-camera-stream") === player, players: window.__players };
+  });
+  assert.deepEqual(r, { out: ["Connecting…", "Live", "Connecting…", "Live"], same: true, players: 1 });
+  await page.close();
+});
+
+test("mini card live player: the stream drops, Connecting again until it plays", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    $('[data-k="live"]').click();
+    await frames();
+    const player = $(".pop ha-camera-stream");
+    const video = document.createElement("video");
+    Object.defineProperty(video, "readyState", { value: 4 });
+    player.append(video);
+    player.dispatchEvent(new Event("load", { bubbles: true, composed: true }));
+    const out = [$(".pop").className];
+    video.dispatchEvent(new Event("emptied"));
+    out.push($(".pop").className);
+    video.dispatchEvent(new Event("playing"));
+    out.push($(".pop").className);
+    return out;
+  });
+  assert.deepEqual(r, ["pop live", "pop connecting", "pop live"]);
+  await page.close();
+});

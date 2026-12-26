@@ -17,5 +17,6 @@ import "./scene-banner.js";
 import "./common-styles.js";
 import "./video-zoom.js";
 import "./video-idle.js";
+import "./play-watch.js";
 import "./recordings-source.js";
 import "./recordings.js";

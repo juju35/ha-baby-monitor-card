@@ -172,6 +172,9 @@ test("crying: red pill, how long, waves in the scene", async () => {
   const hass = makeHass();
   hass.states["binary_sensor.nursery_baby_cry"] = st("binary_sensor.nursery_baby_cry", "on", { device_class: "sound" }, new Date(NOW - 3 * 60000).toISOString());
   const card = await make("baby-monitor-card", C840, hass);
+  card._plays = true;
+  card._sig = null;
+  card._render();
   const h = html(card);
   assert.equal(cls(card), "lvl-alert st-crying");
   assert.match(h, /<div class="subt">Crying for 3 min<\/div>/);
@@ -239,6 +242,11 @@ test("video: sound, HD / SD, details; the pan / tilt pad and its presets", async
   assert.doesNotMatch(card._skel.vctl.innerHTML, /class="seg"/);
   // Fullscreen: on the picture, with Live (bottom left)
   card._full = true;
+  card._sig = null;
+  card._render();
+  // Live once the stream shows only (juju35/ha-camera#127)
+  assert.match(card._skel.vctl.innerHTML, /<div class="vtl"><span class="lbl"><span class="lt">Connecting…<\/span><\/span>/);
+  card._plays = true;
   card._sig = null;
   card._render();
   assert.match(card._skel.vctl.innerHTML, /<div class="vtl"><span class="lbl"><span class="rec"><\/span><span class="lt">Live<\/span><\/span><span class="seg" role="radiogroup"/);
@@ -349,7 +357,7 @@ test("mini card: the banner, the camera's picture with the sound and the night o
   // opens the live player), the full card's buttons bottom right
   assert.match(h, /<button class="ptg" data-k="privacy" aria-pressed="false"/);
   assert.match(h, /<div class="vtr"><button class="gl vb" data-k="details"[^>]*>[\s\S]*?<button class="gl vb" data-k="full"/);
-  assert.match(h, /<div class="vtl"><button class="lbl" data-k="live" title="Live"><span class="rec"><\/span><span class="lt">Live<\/span><\/button><\/div>/);
+  assert.match(h, /<div class="vtl"><button class="lbl" data-k="live" title="Live"><ha-icon icon="mdi:play"><\/ha-icon><span class="lt">Live<\/span><\/button><\/div>/);
   assert.match(h, /<div class="vfb"><button class="gl vb fb f-light on" data-k="light"/);
   const keys = [...h.matchAll(/class="gl vb fb f-\w+[^"]*" data-k="(\w+)"/g)].map((x) => x[1]);
   assert.deepEqual(keys, ["light", "mute", "track"]);
