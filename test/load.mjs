@@ -117,7 +117,7 @@ export const load = ({ now } = {}) => {
   const code = [read("shared"), ...cards.map((c) => `{\n${read(c)}}\n`)].join("\n");
   return vm.runInContext(
     `${code}
-    ({ RcCard, BM_PICTURES, nurseryScene, scenePalette, WALLS, RC_I18N, BM_I18N, RC_BASE_STYLES, rcLang, bmRoles, bmStatus, bmRibbon, bmNight, bmNightStart, bmRange, bmRecDayOf, bmRecTimes, bmRecPath, bmRecConf, bmRecTapo, bmRecDays, bmRecClips, bmRecAt, bmRecSources, bmRecCopied, bmRecReady, customElements, window,
+    ({ RcCard, BM_PICTURES, nurseryScene, scenePalette, WALLS, RC_I18N, BM_I18N, RC_BASE_STYLES, rcLang, bmRoles, bmNative, bmStatus, bmRibbon, bmNight, bmNightStart, bmRange, bmRecDayOf, bmRecTimes, bmRecPath, bmRecConf, bmRecTapo, bmRecDays, bmRecClips, bmRecAt, bmRecSources, bmRecCopied, bmRecReady, customElements, window,
        cards: Object.fromEntries(${JSON.stringify([...cards, "baby-monitor-mini-card"])}.map((t) => [t, customElements.get(t)])) })`,
     ctx,
   );

@@ -74,9 +74,8 @@ const BM_PLAYERS = ["auto", "frigate", "home_assistant"];
 // The streams of a Frigate camera played straight from Frigate: { path, hd, sd }, a null one by Home Assistant's player.
 // Null for the other cameras.
 const bmFrigate = (hass, id, config) => {
-  const at = hass?.states?.[id]?.attributes ?? {};
-  const platform = hass?.entities?.[id]?.platform;
-  if (platform ? platform !== "frigate" : !(at.camera_name && at.client_id)) return null;
+  if (!bmIsFrigate(hass, id)) return null;
+  const at = hass.states?.[id]?.attributes ?? {};
   const fc = { ...BM_FRIGATE_DEFAULTS, ...config?.frigate };
   if (fc.player === "home_assistant") return null;
   const name = at.camera_name || id.replace(/^camera\./, "");
@@ -98,9 +97,13 @@ const BM_QUALITY_KEY = "baby-monitor-card-quality";
 // Frigate integration's proxy, on a path signed by Home Assistant (a browser WebSocket carries no token). A session
 // that brings no picture within BM_FRIGATE_TIMEOUT_MS says so (bm-frigate-failed): Home Assistant's player instead.
 const BM_FRIGATE_TIMEOUT_MS = 15000;
-// The sources that brought no picture → when, left out for BM_FRIGATE_FORGET_MS
+// The sources that brought no picture → when, left out for BM_FRIGATE_FORGET_MS, then until the stream starts again: the
+// player that took over is never cut to try Frigate once more
 const BM_FRIGATE_FORGET_MS = 300000;
 const bmFrigateFailed = new Map();
+const bmFrigateForget = () => {
+  for (const [key, at] of bmFrigateFailed) if (Date.now() - at > BM_FRIGATE_FORGET_MS) bmFrigateFailed.delete(key);
+};
 class BmFrigatePlayer extends HTMLElement {
   static elementProperties = new Map([["hass", {}]]);
 
@@ -217,7 +220,9 @@ class BmFrigatePlayer extends HTMLElement {
     }
     this._starting = true;
     const run = ++this._run;
-    this._timer = setTimeout(() => this._fail(), BM_FRIGATE_TIMEOUT_MS);
+    // An answer that comes late, for a session closed since (moved in the page), says nothing of the new one
+    const fail = () => run === this._run && this._fail();
+    this._timer = setTimeout(fail, BM_FRIGATE_TIMEOUT_MS);
     try {
       const { path } = await this._hass.callWS({
         type: "auth/sign_path",
@@ -236,7 +241,7 @@ class BmFrigatePlayer extends HTMLElement {
         if (this._video.srcObject !== media) this._video.srcObject = media;
       };
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "failed") this._fail();
+        if (pc.connectionState === "failed") fail();
       };
       const ws = new WebSocket(http.replace(/^http/, "ws"));
       this._ws = ws;
@@ -250,7 +255,7 @@ class BmFrigatePlayer extends HTMLElement {
           await pc.setLocalDescription(offer);
           send("webrtc/offer", offer.sdp);
         } catch (_e) {
-          this._fail();
+          fail();
         }
       };
       ws.onmessage = (ev) => {
@@ -260,17 +265,17 @@ class BmFrigatePlayer extends HTMLElement {
         } catch (_e) {
           return;
         }
-        if (msg.type === "webrtc/answer") pc.setRemoteDescription({ type: "answer", sdp: msg.value }).catch(() => this._fail());
+        if (msg.type === "webrtc/answer") pc.setRemoteDescription({ type: "answer", sdp: msg.value }).catch(fail);
         else if (msg.type === "webrtc/candidate" && msg.value) pc.addIceCandidate({ candidate: msg.value, sdpMid: "0" }).catch(() => {});
-        else if (msg.type === "error") this._fail();
+        else if (msg.type === "error") fail();
       };
-      ws.onerror = () => this._fail();
+      ws.onerror = fail;
       // go2rtc keeps the socket open for the session: closed before the picture, the stream is not there
       ws.onclose = () => {
-        if (!this._shown) this._fail();
+        if (!this._shown) fail();
       };
     } catch (_e) {
-      if (run === this._run) this._fail();
+      fail();
     } finally {
       if (run === this._run) this._starting = false;
     }
@@ -305,6 +310,7 @@ class BmCameraStream extends HTMLElement {
     this._tries = 0;
     this._player = null;
     this._frigate = null;
+    bmFrigateForget();
     this.addEventListener("bm-frigate-failed", (ev) => {
       ev.stopPropagation();
       if (ev.target !== this._player || !this._frigate) return;
@@ -408,6 +414,7 @@ class BmCameraStream extends HTMLElement {
     if (!this._hls.has(id) || this._hlsFailed.has(id) || this._alone.has(id)) this._failed.delete(id);
     this._hlsFailed.delete(id);
     this._tries = 0;
+    bmFrigateForget();
   }
 
   // Whether HLS plays alone, in place of a WebRTC that failed
@@ -507,7 +514,7 @@ class BmCameraStream extends HTMLElement {
     const id = obj?.entity_id;
     const live = !!id && (obj.attributes?.supported_features & BM_STREAM_FEATURE) !== 0;
     const f = this._frigate;
-    if (live && f && !(Date.now() - bmFrigateFailed.get(f.key) < BM_FRIGATE_FORGET_MS)) {
+    if (live && f && !bmFrigateFailed.has(f.key)) {
       const p = this._player;
       if (p?.localName !== "bm-frigate-player" || p.source.key !== f.key) {
         const player = document.createElement("bm-frigate-player");
@@ -841,7 +848,7 @@ class BabyMonitorCard extends RcCard {
     const cry = m.s("cry");
     if (m.status === "crying" && cry?.last_changed) return this._t("crying_for", { d: this._duration(Date.now() - Date.parse(cry.last_changed)) });
     if (m.status === "offline") {
-      const main = m.s("camera") ?? m.s("cry");
+      const main = (m.roles.frigate ? this._hass.states[m.roles.frigate] : m.s("camera")) ?? m.s("cry");
       return main?.last_changed ? this._t("offline_since", { t: this._clock(Date.parse(main.last_changed)) }) : "";
     }
     return this._climate(m);
@@ -1133,7 +1140,7 @@ class BabyMonitorCard extends RcCard {
     if (!box) return;
     const c = this._config;
     const entity = m.roles.camera;
-    const recordings = !entity || c.recordings === false || (c.recordings_admin_only && this._hass.user?.is_admin === false) ? null : bmRecConf(c.recordings) || bmRecTapo(this._hass, entity);
+    const recordings = !entity || c.recordings === false || (c.recordings_admin_only && this._hass.user?.is_admin === false) ? null : bmRecConf(c.recordings) || bmRecTapo(this._hass, entity) || (m.roles.native ? bmRecTapo(this._hass, m.roles.native) : null);
     const [source] = bmRecSources(this._hass, [{ key: entity, name: "", recordings }], () => this._items && this._syncRecs(this._items));
     box.hidden = !source;
     const open = !!source && !!this._recOpen;
@@ -1410,13 +1417,23 @@ class BabyMonitorCard extends RcCard {
     return `<${tag} class="lbl"${attrs}><span class="rec"></span><span class="lt">${live}</span>${motion}${sound}</${tag}>`;
   }
 
+  // Why there is no picture
+  _offWord(m) {
+    return bmIsFrigate(this._hass, m.roles.camera) ? "frigate_down" : "st_offline";
+  }
+
+  // On the picture of the native camera, while it stands for the Frigate one
+  _downMark(m) {
+    return m.roles.frigate ? `<div class="fdown"><ha-icon icon="mdi:alert"></ha-icon><span>${rcEsc(this._t("frigate_down"))}</span></div>` : "";
+  }
+
   _videoControls(m) {
     const cam = m.s("camera");
     const mode = this._videoMode(m);
     const btn = (v, icon, label, extra = "") => `<button class="gl vb" data-v="${v}" title="${rcEsc(label)}" aria-label="${rcEsc(label)}"${extra}><ha-icon icon="${icon}"></ha-icon></button>`;
     if (mode === "none") {
       const privacy = m.status === "privacy";
-      return `<div class="vph"><ha-icon icon="${privacy ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(privacy ? "privacy_on" : "st_offline"))}</span>
+      return `<div class="vph"><ha-icon icon="${privacy ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(privacy ? "privacy_on" : this._offWord(m)))}</span>
         ${privacy && m.roles.privacy ? `<button class="gl show" data-v="unprivacy">${rcEsc(this._t("show_camera"))}</button>` : ""}</div>`;
     }
     const left = `<div class="vtl">${mode === "live" ? this._liveLabel(m) : ""}${this._full && !this._bare.has("quality") ? this._qualitySeg(m) : ""}</div>`;
@@ -1443,7 +1460,7 @@ class BabyMonitorCard extends RcCard {
       ? `<select class="presetsel" data-v="preset" aria-label="${rcEsc(this._t("preset"))}"><option value="" disabled selected>${rcEsc(this._t("preset"))}</option>${presets.map((o) => `<option value="${rcEsc(o)}">${rcEsc(o)}</option>`).join("")}</select>`
       : "";
     const ptzBtn = ptz && !this._full ? btn("ptz", "mdi:arrow-all", this._t("ptz"), ` aria-pressed="${!!this._ptzOpen}"`) : "";
-    return `${left}<div class="vtr">${right}</div>${select}${pad}<div class="vbr">${ptzBtn}</div>${this._full ? this._fullButtons(m, !!padOpen) : ""}`;
+    return `${left}${this._downMark(m)}<div class="vtr">${right}</div>${select}${pad}<div class="vbr">${ptzBtn}</div>${this._full ? this._fullButtons(m, !!padOpen) : ""}`;
   }
 
   // Fullscreen: the night light, tracking and the alarm in the bottom right corner (above the pan / tilt pad), as
@@ -1750,6 +1767,11 @@ class BabyMonitorCard extends RcCard {
     ha-card.pfs { container-type: normal; contain: none; overflow: visible; }
     .vctl { position: absolute; inset: 0; pointer-events: none; }
     .vctl > * { pointer-events: auto; }
+    .fdown { position: absolute; left: 8px; bottom: 40px; max-width: calc(100% - 60px); box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px;
+      border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 18px; color: #fff; pointer-events: none; background: rgba(15,15,22,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .fdown span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fdown ha-icon { --mdc-icon-size: 14px; flex: none; color: #ffb74d; }
+    .vid.full .fdown { font-size: 15px; left: max(16px, env(safe-area-inset-left)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 42px); }
     .vtl { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 6px; pointer-events: none; }
     /* The picture's label, as ha-camera-card's */
     .lbl { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 8px;
@@ -1992,7 +2014,11 @@ class BabyMonitorCard extends RcCard {
 const bmRoleOf = (m, role) => m.roles[role] ?? "";
 
 // ── Editor ───────────────────────────────────────────────────────────────────
-const bmSchema = (booleans) => (lang, _hass, config) => [
+const bmEditsFrigate = (hass, config) => {
+  const roles = hass && config && config.controls_from !== false ? bmRoles(hass, config) : {};
+  return bmIsFrigate(hass, roles.frigate ?? roles.camera);
+};
+const bmSchema = (booleans) => (lang, hass, config) => [
   { name: "device", selector: { device: {} } },
   { name: "title", selector: { text: {} } },
   { name: "navigation_path", selector: { navigation: {} } },
@@ -2024,6 +2050,8 @@ const bmSchema = (booleans) => (lang, _hass, config) => [
   ...(config?.recordings === false ? [] : rcBooleans("recordings_admin_only")),
   { name: "night_start", selector: { time: {} } },
   { name: "noise_threshold", selector: { number: { min: 20, max: 120, step: 1, unit_of_measurement: "dB", mode: "box" } } },
+  // A Frigate camera: the native one it reads, found by itself unless set
+  ...(bmEditsFrigate(hass, config) ? [{ name: "controls_from", selector: { entity: { filter: [{ domain: "camera" }] } } }] : []),
   // Frigate cameras: the player and the SD sub-stream (`instance` in YAML)
   {
     type: "expandable",
@@ -2228,12 +2256,12 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const pic = cam.attributes?.entity_picture;
     const picture =
       mode === "none" || !pic
-        ? `<div class="vph"><ha-icon icon="${m.status === "privacy" ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(m.status === "privacy" ? "privacy_on" : "st_offline"))}</span></div>`
+        ? `<div class="vph"><ha-icon icon="${m.status === "privacy" ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(m.status === "privacy" ? "privacy_on" : this._offWord(m)))}</span></div>`
         : `<img src="${rcEsc(pic)}" alt="">`;
     const shown = mode !== "none" && pic;
     const tools = shown ? this._miniTools() : "";
     const label = shown && !bmGone(cam) ? `<div class="vtl">${this._liveLabel(m, "button")}</div>` : "";
-    return `<div class="mvid">${picture}<div class="mls">${lines}</div>${tools}${label}${corner ? `<div class="vfb">${corner}</div>` : ""}</div>`;
+    return `<div class="mvid">${picture}<div class="mls">${lines}</div>${tools}${label}${shown ? this._downMark(m) : ""}${corner ? `<div class="vfb">${corner}</div>` : ""}</div>`;
   }
 
   // Live: the card's own player, in a popup at the top of the card (as ha-camera's mini card); the camera's details
@@ -2341,6 +2369,8 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const pop = this._pop;
     if (!pop) return;
     this._popStop();
+    // Retry: the camera there is now (the native one, while Frigate is unavailable)
+    pop.entity = this._items?.roles.camera ?? pop.entity;
     const cam = this._hass?.states[pop.entity];
     if (!cam || bmGone(cam)) {
       this._popState("off");

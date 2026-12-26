@@ -5,6 +5,7 @@
 ### Features
 
 - **Frigate cameras**, as on ha-camera: an HD | SD switch that plays Frigate's sub-stream (`{camera}_sub`) in SD, straight from Frigate's go2rtc through its integration, for this browser alone; `fullscreen_quality` goes with it. A stream that brings no picture gives way to Home Assistant's player (juju35/ha-security-panel#39).
+- **The native camera of a Frigate one** (Tapo…), as on ha-camera: the only one of its area, or the one with its name, or `controls_from`. Its privacy, pan and tilt, night light, crying and other sensors, and its recordings complete the card. While Frigate is unavailable, it plays in its place with *Frigate unavailable* on the picture, and its sensors take over from Frigate's, crying first; if nothing hears the baby then, the card says *Offline*, not *Calm*; without one, the video says it instead of *Offline*. `controls_from: false` leaves it out.
 - `frigate` option (also in the visual editor): `player` (`auto`, `frigate` for every stream straight from Frigate, or `home_assistant`), `sd_stream` for another name of the sub-stream, `instance` (YAML) with several Frigate servers.
 
 ## 1.11.2 - 2026-12-25

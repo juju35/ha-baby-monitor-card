@@ -79,6 +79,41 @@ const bmMatch = (hass, id, rule) => {
   return !rule.classes;
 };
 
+export const bmIsFrigate = (hass, id) => {
+  const at = hass?.states?.[id]?.attributes ?? {};
+  const platform = hass?.entities?.[id]?.platform;
+  return platform ? platform === "frigate" : !!(at.camera_name && at.client_id);
+};
+
+// The native camera (Tapo…) a Frigate camera reads, as on ha-camera: `controls_from`, else the only camera of its area
+// that does not come from Frigate, else the one of its area (or anywhere, without an area) with its name.
+const bmKey = (name) => String(name ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const bmNativeSeen = new Map();
+export const bmNative = (hass, id, config = {}) => {
+  if (!id || config.controls_from === false || !bmIsFrigate(hass, id)) return null;
+  if (config.controls_from) return hass.states[config.controls_from] ? config.controls_from : null;
+  const reg = hass.entities ?? {};
+  const dev = (e) => hass.devices?.[e?.device_id];
+  // A child device (Home Assistant 2026.12) without an area of its own: its parent's
+  const area = (e) => e?.area_id || dev(e)?.area_id || hass.devices?.[dev(e)?.parent_device_id]?.area_id || null;
+  const name = (e, n) => e?.name || dev(e)?.name_by_user || dev(e)?.name || hass.states[n]?.attributes?.friendly_name || n;
+  const natives = Object.keys(reg).filter((n) => bmDomain(n) === "camera" && !reg[n].hidden && hass.states[n] && !bmIsFrigate(hass, n) && !/_sd_stream$/.test(n));
+  const where = area(reg[id]);
+  const near = where ? natives.filter((n) => area(reg[n]) === where) : [];
+  const up = hass.states[id] && !bmGone(hass.states[id]);
+  const among = near.length ? near : natives;
+  let found = near.length === 1 ? near[0] : null;
+  // Frigate's own name goes with Frigate: the pair found while it was there, then the entity's id, which comes from it,
+  // then its name in Home Assistant
+  for (const own of [hass.states[id]?.attributes?.camera_name, up ? null : bmNativeSeen.get(id), id.replace(/^camera\./, ""), name(reg[id], id)]) {
+    if (found) break;
+    const named = own ? among.filter((n) => n === own || bmKey(name(reg[n], n)) === bmKey(own)) : [];
+    if (named.length === 1) found = named[0];
+  }
+  if (found && up) bmNativeSeen.set(id, found);
+  return found;
+};
+
 // Role → entity id. A role set in `entities:` wins; an entity takes one role only (the first rule that claims it).
 export const bmRoles = (hass, config) => {
   const set = config.entities ?? {};
@@ -100,6 +135,23 @@ export const bmRoles = (hass, config) => {
   if (set.last_diaper === undefined) roles.last_diaper = bb.find((id) => /diaper|change/.test(id));
   for (const [role, id] of Object.entries(set)) if (id && BM_ROLES.includes(role)) roles[role] = id;
   for (const role of Object.keys(roles)) if (!roles[role] || !hass.states[roles[role]]) delete roles[role];
+  // A Frigate camera: what its device has not (privacy, pan and tilt, night light…) comes from its native camera's, which
+  // plays in its place while Frigate is unavailable (`frigate`: the camera it stands for)
+  const native = bmNative(hass, roles.camera, config);
+  if (!native) return roles;
+  const stands = bmGone(hass.states[roles.camera]) && !bmGone(hass.states[native]);
+  const device = hass.entities?.[native]?.device_id;
+  const more = device ? bmRoles(hass, { device }) : {};
+  const used = new Set(Object.values(roles));
+  for (const role of Object.keys(BM_RULES)) {
+    // Frigate reads the camera itself: its quality select would change nothing here. A role emptied stays so.
+    if (role === "camera" || (role === "quality" && !stands) || (set[role] !== undefined && !set[role])) continue;
+    // Missing, or gone with Frigate (its crying sensor…): the native camera's takes over
+    const gone = !roles[role] || (bmGone(hass.states[roles[role]]) && !bmGone(hass.states[more[role]]));
+    if (gone && more[role] && !used.has(more[role])) roles[role] = more[role];
+  }
+  roles.native = native;
+  if (stands) Object.assign(roles, { frigate: roles.camera, camera: native });
   return roles;
 };
 
@@ -121,6 +173,8 @@ export const bmStatus = (hass, roles, config = {}) => {
   if (bmIsOn(s("cry"))) return "crying";
   if (bmIsOn(s("privacy"))) return "privacy";
   if (bmLoud(s("sound"), config)) return "noise";
+  // The picture is the native camera's, but what listened went with Frigate: not calm, nobody knows
+  if (roles.frigate && ["cry", "sound"].some((role) => roles[role] && bmGone(s(role)))) return "offline";
   return "calm";
 };
 
