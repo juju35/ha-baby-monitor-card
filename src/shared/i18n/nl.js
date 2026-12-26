@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Kwaliteit op volledig scherm",
     ed_fullscreen_quality_helper: "De kwaliteit van de camera op volledig scherm, voor elke kijker; daarna weer zoals ervoor",
     ed_fullscreen_same: "Zoals in de kaart",
+    ed_controls_from: "Bediening van (privacy, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Frigate niet beschikbaar",
     ed_player: "Speler",

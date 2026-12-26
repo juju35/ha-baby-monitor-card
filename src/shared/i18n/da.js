@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Kvalitet i fuld skærm",
     ed_fullscreen_quality_helper: "Kameraets kvalitet i fuld skærm, for alle der ser med; sættes tilbage bagefter",
     ed_fullscreen_same: "Som i kortet",
+    ed_controls_from: "Styring fra (privatliv, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Frigate utilgængelig",
     ed_player: "Afspiller",

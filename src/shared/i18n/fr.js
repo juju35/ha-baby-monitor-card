@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Qualité en plein écran",
     ed_fullscreen_quality_helper: "La qualité de la caméra en plein écran, pour tous ceux qui la regardent ; remise comme avant en sortant",
     ed_fullscreen_same: "Comme dans la carte",
+    ed_controls_from: "Contrôles de (confidentialité, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Frigate indisponible",
     ed_player: "Lecteur",

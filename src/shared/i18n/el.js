@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Ποιότητα σε πλήρη οθόνη",
     ed_fullscreen_quality_helper: "Η ποιότητα της κάμερας σε πλήρη οθόνη, για όλους τους θεατές· επανέρχεται στην έξοδο",
     ed_fullscreen_same: "Όπως στην κάρτα",
+    ed_controls_from: "Χειρισμός από (απόρρητο, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Το Frigate δεν είναι διαθέσιμο",
     ed_player: "Αναπαραγωγή",

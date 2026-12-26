@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Qualità a schermo intero",
     ed_fullscreen_quality_helper: "La qualità della telecamera a schermo intero, per chiunque la guardi; ripristinata all’uscita",
     ed_fullscreen_same: "Come nella scheda",
+    ed_controls_from: "Controlli da (privacy, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Frigate non disponibile",
     ed_player: "Lettore",

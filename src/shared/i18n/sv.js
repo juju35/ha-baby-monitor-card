@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Kvalitet i helskärm",
     ed_fullscreen_quality_helper: "Kamerans kvalitet i helskärm, för alla som tittar; återställs efteråt",
     ed_fullscreen_same: "Som i kortet",
+    ed_controls_from: "Styrning från (integritet, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Frigate inte tillgänglig",
     ed_player: "Spelare",

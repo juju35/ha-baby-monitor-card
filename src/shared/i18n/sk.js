@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Kvalita na celej obrazovke",
     ed_fullscreen_quality_helper: "Kvalita kamery na celej obrazovke, pre všetkých divákov; po ukončení sa vráti predošlá",
     ed_fullscreen_same: "Ako na karte",
+    ed_controls_from: "Ovládanie z (súkromie, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Frigate nedostupný",
     ed_player: "Prehrávač",

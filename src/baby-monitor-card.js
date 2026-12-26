@@ -73,11 +73,6 @@ const BM_FRIGATE_DEFAULTS = { player: "auto", sd_stream: "{camera}_sub", instanc
 const BM_PLAYERS = ["auto", "frigate", "home_assistant"];
 // The streams of a Frigate camera played straight from Frigate: { path, hd, sd }, a null one by Home Assistant's player.
 // Null for the other cameras.
-const bmIsFrigate = (hass, id) => {
-  const at = hass?.states?.[id]?.attributes ?? {};
-  const platform = hass?.entities?.[id]?.platform;
-  return platform ? platform === "frigate" : !!(at.camera_name && at.client_id);
-};
 const bmFrigate = (hass, id, config) => {
   if (!bmIsFrigate(hass, id)) return null;
   const at = hass.states?.[id]?.attributes ?? {};
@@ -1145,7 +1140,7 @@ class BabyMonitorCard extends RcCard {
     if (!box) return;
     const c = this._config;
     const entity = m.roles.camera;
-    const recordings = !entity || c.recordings === false || (c.recordings_admin_only && this._hass.user?.is_admin === false) ? null : bmRecConf(c.recordings) || bmRecTapo(this._hass, entity);
+    const recordings = !entity || c.recordings === false || (c.recordings_admin_only && this._hass.user?.is_admin === false) ? null : bmRecConf(c.recordings) || bmRecTapo(this._hass, entity) || (m.roles.native ? bmRecTapo(this._hass, m.roles.native) : null);
     const [source] = bmRecSources(this._hass, [{ key: entity, name: "", recordings }], () => this._items && this._syncRecs(this._items));
     box.hidden = !source;
     const open = !!source && !!this._recOpen;
@@ -1427,6 +1422,11 @@ class BabyMonitorCard extends RcCard {
     return bmIsFrigate(this._hass, m.roles.camera) ? "frigate_down" : "st_offline";
   }
 
+  // On the picture of the native camera, while it stands for the Frigate one
+  _downMark(m) {
+    return m.roles.frigate ? `<div class="fdown"><ha-icon icon="mdi:alert"></ha-icon><span>${rcEsc(this._t("frigate_down"))}</span></div>` : "";
+  }
+
   _videoControls(m) {
     const cam = m.s("camera");
     const mode = this._videoMode(m);
@@ -1460,7 +1460,7 @@ class BabyMonitorCard extends RcCard {
       ? `<select class="presetsel" data-v="preset" aria-label="${rcEsc(this._t("preset"))}"><option value="" disabled selected>${rcEsc(this._t("preset"))}</option>${presets.map((o) => `<option value="${rcEsc(o)}">${rcEsc(o)}</option>`).join("")}</select>`
       : "";
     const ptzBtn = ptz && !this._full ? btn("ptz", "mdi:arrow-all", this._t("ptz"), ` aria-pressed="${!!this._ptzOpen}"`) : "";
-    return `${left}<div class="vtr">${right}</div>${select}${pad}<div class="vbr">${ptzBtn}</div>${this._full ? this._fullButtons(m, !!padOpen) : ""}`;
+    return `${left}${this._downMark(m)}<div class="vtr">${right}</div>${select}${pad}<div class="vbr">${ptzBtn}</div>${this._full ? this._fullButtons(m, !!padOpen) : ""}`;
   }
 
   // Fullscreen: the night light, tracking and the alarm in the bottom right corner (above the pan / tilt pad), as
@@ -1767,6 +1767,11 @@ class BabyMonitorCard extends RcCard {
     ha-card.pfs { container-type: normal; contain: none; overflow: visible; }
     .vctl { position: absolute; inset: 0; pointer-events: none; }
     .vctl > * { pointer-events: auto; }
+    .fdown { position: absolute; left: 8px; bottom: 40px; max-width: calc(100% - 60px); box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px;
+      border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 18px; color: #fff; pointer-events: none; background: rgba(15,15,22,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+    .fdown span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fdown ha-icon { --mdc-icon-size: 14px; flex: none; color: #ffb74d; }
+    .vid.full .fdown { font-size: 15px; left: max(16px, env(safe-area-inset-left)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 42px); }
     .vtl { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 6px; pointer-events: none; }
     /* The picture's label, as ha-camera-card's */
     .lbl { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 8px;
@@ -2009,7 +2014,11 @@ class BabyMonitorCard extends RcCard {
 const bmRoleOf = (m, role) => m.roles[role] ?? "";
 
 // ── Editor ───────────────────────────────────────────────────────────────────
-const bmSchema = (booleans) => (lang, _hass, config) => [
+const bmEditsFrigate = (hass, config) => {
+  const roles = hass && config && config.controls_from !== false ? bmRoles(hass, config) : {};
+  return bmIsFrigate(hass, roles.frigate ?? roles.camera);
+};
+const bmSchema = (booleans) => (lang, hass, config) => [
   { name: "device", selector: { device: {} } },
   { name: "title", selector: { text: {} } },
   { name: "navigation_path", selector: { navigation: {} } },
@@ -2041,6 +2050,8 @@ const bmSchema = (booleans) => (lang, _hass, config) => [
   ...(config?.recordings === false ? [] : rcBooleans("recordings_admin_only")),
   { name: "night_start", selector: { time: {} } },
   { name: "noise_threshold", selector: { number: { min: 20, max: 120, step: 1, unit_of_measurement: "dB", mode: "box" } } },
+  // A Frigate camera: the native one it reads, found by itself unless set
+  ...(bmEditsFrigate(hass, config) ? [{ name: "controls_from", selector: { entity: { filter: [{ domain: "camera" }] } } }] : []),
   // Frigate cameras: the player and the SD sub-stream (`instance` in YAML)
   {
     type: "expandable",
@@ -2250,7 +2261,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const shown = mode !== "none" && pic;
     const tools = shown ? this._miniTools() : "";
     const label = shown && !bmGone(cam) ? `<div class="vtl">${this._liveLabel(m, "button")}</div>` : "";
-    return `<div class="mvid">${picture}<div class="mls">${lines}</div>${tools}${label}${corner ? `<div class="vfb">${corner}</div>` : ""}</div>`;
+    return `<div class="mvid">${picture}<div class="mls">${lines}</div>${tools}${label}${shown ? this._downMark(m) : ""}${corner ? `<div class="vfb">${corner}</div>` : ""}</div>`;
   }
 
   // Live: the card's own player, in a popup at the top of the card (as ha-camera's mini card); the camera's details
@@ -2358,6 +2369,8 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const pop = this._pop;
     if (!pop) return;
     this._popStop();
+    // Retry: the camera there is now (the native one, while Frigate is unavailable)
+    pop.entity = this._items?.roles.camera ?? pop.entity;
     const cam = this._hass?.states[pop.entity];
     if (!cam || bmGone(cam)) {
       this._popState("off");

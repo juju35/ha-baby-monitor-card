@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Kvalitāte pilnekrānā",
     ed_fullscreen_quality_helper: "Kameras kvalitāte pilnekrānā visiem skatītājiem; izejot atjauno iepriekšējo",
     ed_fullscreen_same: "Kā kartītē",
+    ed_controls_from: "Vadība no (privātums, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Frigate nav pieejams",
     ed_player: "Atskaņotājs",

@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Minőség teljes képernyőn",
     ed_fullscreen_quality_helper: "A kamera minősége teljes képernyőn, minden nézőnek; kilépéskor visszaáll az előző",
     ed_fullscreen_same: "Mint a kártyán",
+    ed_controls_from: "Vezérlés innen (adatvédelem, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "A Frigate nem elérhető",
     ed_player: "Lejátszó",

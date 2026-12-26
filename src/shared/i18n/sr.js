@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Квалитет преко целог екрана",
     ed_fullscreen_quality_helper: "Квалитет камере преко целог екрана, за све који је гледају; по изласку се враћа претходни",
     ed_fullscreen_same: "Као на картици",
+    ed_controls_from: "Контроле из (приватност, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Frigate недоступан",
     ed_player: "Плејер",

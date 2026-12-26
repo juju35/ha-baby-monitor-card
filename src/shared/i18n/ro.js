@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Calitate pe ecran complet",
     ed_fullscreen_quality_helper: "Calitatea camerei pe ecran complet, pentru toți cei care o privesc; la ieșire revine cea dinainte",
     ed_fullscreen_same: "Ca în card",
+    ed_controls_from: "Comenzi de la (confidențialitate, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Frigate indisponibil",
     ed_player: "Player",

@@ -135,6 +135,7 @@ export default {
     ed_fullscreen_quality: "Качество на цял екран",
     ed_fullscreen_quality_helper: "Качеството на камерата на цял екран, за всички зрители; при излизане се връща предишното",
     ed_fullscreen_same: "Както в картата",
+    ed_controls_from: "Управление от (поверителност, PTZ)",
     ed_frigate: "Frigate",
     frigate_down: "Frigate е недостъпен",
     ed_player: "Плейър",

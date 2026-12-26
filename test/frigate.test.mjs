@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { after, test } from "node:test";
+import { load } from "./load.mjs";
 
 let harness;
 let mock;
@@ -14,6 +15,7 @@ const built = existsSync(new URL("../dist/ha-baby-monitor-card.js", import.meta.
 const browser = built ? await harness?.launch().catch(() => null) : null;
 after(() => browser?.close());
 const skip = !browser && "no Chromium or no build";
+const bm = load();
 
 const mount = async (frigate) => {
   const page = await harness.openServedPage(browser, { theme: "light", width: 400, script: mock.pageScript("calm") });
@@ -184,4 +186,69 @@ test("Frigate without the sub-stream: the player that took over is not cut to tr
   });
   await page.close();
   assert.deepEqual(r, ["ha-web-rtc-player", "ha-web-rtc-player", 1, "nursery_sub", "Frigate unavailable"]);
+});
+
+const pair = () => ({
+  entities: {
+    "camera.crib": { entity_id: "camera.crib", platform: "frigate", device_id: "f", area_id: "nursery" },
+    "binary_sensor.crib_motion": { entity_id: "binary_sensor.crib_motion", platform: "frigate", device_id: "f" },
+    "camera.tapo": { entity_id: "camera.tapo", platform: "tapo_cameras", device_id: "t" },
+    "switch.tapo_privacy_mode": { entity_id: "switch.tapo_privacy_mode", device_id: "t" },
+    "binary_sensor.tapo_motion": { entity_id: "binary_sensor.tapo_motion", device_id: "t" },
+    "select.tapo_stream_quality": { entity_id: "select.tapo_stream_quality", device_id: "t" },
+    "camera.garden": { entity_id: "camera.garden", platform: "reolink", device_id: "g" },
+  },
+  devices: { f: {}, t: { area_id: "nursery", name: "Tapo" }, g: { area_id: "garden", name: "Crib" } },
+  states: Object.fromEntries(
+    ["camera.crib", "binary_sensor.crib_motion", "camera.tapo", "switch.tapo_privacy_mode", "binary_sensor.tapo_motion", "select.tapo_stream_quality", "camera.garden"].map((id) => [id, { entity_id: id, state: "on", attributes: {} }]),
+  ),
+});
+
+test("the native camera of a Frigate one completes the card, and stands for it while Frigate is unavailable", () => {
+  const hass = pair();
+  const roles = (config = {}) => ({ ...bm.bmRoles(hass, { device: "f", ...config }) });
+  assert.deepEqual(roles(), { camera: "camera.crib", motion: "binary_sensor.crib_motion", privacy: "switch.tapo_privacy_mode", native: "camera.tapo" }, "no quality select: Frigate reads the camera itself");
+  assert.equal(roles({ entities: { privacy: "" } }).privacy, undefined);
+  assert.deepEqual(roles({ controls_from: false }), { camera: "camera.crib", motion: "binary_sensor.crib_motion" });
+  assert.equal(roles({ controls_from: "camera.garden" }).native, "camera.garden");
+  hass.states["camera.crib"].state = "unavailable";
+  const down = roles();
+  assert.deepEqual([down.camera, down.frigate, down.quality], ["camera.tapo", "camera.crib", "select.tapo_stream_quality"]);
+  hass.states["camera.tapo"].state = "unavailable";
+  assert.deepEqual([roles().camera, roles().frigate], ["camera.crib", undefined]);
+  // Without an area, by its name
+  hass.entities["camera.crib"].area_id = null;
+  assert.equal(bm.bmNative(hass, "camera.crib"), null);
+  hass.states["camera.crib"].attributes.camera_name = "crib";
+  assert.equal(bm.bmNative(hass, "camera.crib"), "camera.garden");
+  assert.equal(bm.bmNative(hass, "camera.tapo"), null, "not a Frigate camera");
+});
+
+test("Frigate unavailable: the native camera plays, says so, and gives the place back", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    const read = async () => {
+      const kind = await plays();
+      return [kind, $(".vs bm-camera-stream").stateObj.entity_id, $(".fdown")?.textContent.trim() ?? null];
+    };
+    const update = (state) => {
+      const { states, entities } = el._hass;
+      el.hass = {
+        ...el._hass,
+        entities: { ...entities, "camera.tapo": { entity_id: "camera.tapo", platform: "tapo_cameras" } },
+        states: { ...states, "camera.tapo": { ...states["camera.nursery"], entity_id: "camera.tapo", state: "idle" }, "camera.nursery": { ...states["camera.nursery"], entity_id: "camera.nursery", state } },
+      };
+    };
+    el.setConfig({ ...el._config, controls_from: "camera.tapo" });
+    update("idle");
+    const out = [await read()];
+    update("unavailable");
+    out.push(await read());
+    update("idle");
+    out.push(await read());
+    return out;
+  });
+  await page.close();
+  const ha = "ha-web-rtc-player";
+  assert.deepEqual(r, [[ha, "camera.nursery", null], [ha, "camera.tapo", "Frigate unavailable"], [ha, "camera.nursery", null]]);
 });
