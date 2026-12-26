@@ -136,6 +136,7 @@ export default {
     ed_fullscreen_quality_helper: "Calitatea camerei pe ecran complet, pentru toți cei care o privesc; la ieșire revine cea dinainte",
     ed_fullscreen_same: "Ca în card",
     ed_frigate: "Frigate",
+    frigate_down: "Frigate indisponibil",
     ed_player: "Player",
     ed_player_helper: "Automat: playerul Home Assistant, subfluxul Frigate pentru SD; Frigate: mereu go2rtc din Frigate",
     ed_player_auto: "Automat",

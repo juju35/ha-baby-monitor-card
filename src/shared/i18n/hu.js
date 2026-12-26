@@ -136,6 +136,7 @@ export default {
     ed_fullscreen_quality_helper: "A kamera minősége teljes képernyőn, minden nézőnek; kilépéskor visszaáll az előző",
     ed_fullscreen_same: "Mint a kártyán",
     ed_frigate: "Frigate",
+    frigate_down: "A Frigate nem elérhető",
     ed_player: "Lejátszó",
     ed_player_helper: "Automatikus: a Home Assistant lejátszója, SD-hez a Frigate alfolyama; Frigate: mindig a Frigate go2rtc-je",
     ed_player_auto: "Automatikus",

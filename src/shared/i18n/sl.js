@@ -136,6 +136,7 @@ export default {
     ed_fullscreen_quality_helper: "Kakovost kamere v celozaslonskem načinu, za vse gledalce; ob izhodu se vrne prejšnja",
     ed_fullscreen_same: "Kot na kartici",
     ed_frigate: "Frigate",
+    frigate_down: "Frigate ni na voljo",
     ed_player: "Predvajalnik",
     ed_player_helper: "Samodejno: predvajalnik Home Assistant, podtok Frigate za SD; Frigate: vedno go2rtc Frigate",
     ed_player_auto: "Samodejno",

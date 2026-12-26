@@ -5,6 +5,7 @@
 ### Features
 
 - **Frigate cameras**, as on ha-camera: an HD | SD switch that plays Frigate's sub-stream (`{camera}_sub`) in SD, straight from Frigate's go2rtc through its integration, for this browser alone; `fullscreen_quality` goes with it. A stream that brings no picture gives way to Home Assistant's player (juju35/ha-security-panel#39).
+- While Frigate is unavailable, the video says *Frigate unavailable* instead of *Offline*.
 - `frigate` option (also in the visual editor): `player` (`auto`, `frigate` for every stream straight from Frigate, or `home_assistant`), `sd_stream` for another name of the sub-stream, `instance` (YAML) with several Frigate servers.
 
 ## 1.11.2 - 2026-12-25

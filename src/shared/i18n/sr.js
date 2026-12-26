@@ -136,6 +136,7 @@ export default {
     ed_fullscreen_quality_helper: "Квалитет камере преко целог екрана, за све који је гледају; по изласку се враћа претходни",
     ed_fullscreen_same: "Као на картици",
     ed_frigate: "Frigate",
+    frigate_down: "Frigate недоступан",
     ed_player: "Плејер",
     ed_player_helper: "Аутоматски: плејер Home Assistant, подток Frigate за SD; Frigate: увек go2rtc из Frigate",
     ed_player_auto: "Аутоматски",

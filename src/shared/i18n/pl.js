@@ -136,6 +136,7 @@ export default {
     ed_fullscreen_quality_helper: "Jakość kamery na pełnym ekranie, dla wszystkich oglądających; po wyjściu wraca poprzednia",
     ed_fullscreen_same: "Jak na karcie",
     ed_frigate: "Frigate",
+    frigate_down: "Frigate niedostępny",
     ed_player: "Odtwarzacz",
     ed_player_helper: "Automatycznie: odtwarzacz Home Assistant, podstrumień Frigate dla SD; Frigate: zawsze go2rtc Frigate",
     ed_player_auto: "Automatycznie",

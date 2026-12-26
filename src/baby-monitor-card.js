@@ -73,10 +73,14 @@ const BM_FRIGATE_DEFAULTS = { player: "auto", sd_stream: "{camera}_sub", instanc
 const BM_PLAYERS = ["auto", "frigate", "home_assistant"];
 // The streams of a Frigate camera played straight from Frigate: { path, hd, sd }, a null one by Home Assistant's player.
 // Null for the other cameras.
-const bmFrigate = (hass, id, config) => {
+const bmIsFrigate = (hass, id) => {
   const at = hass?.states?.[id]?.attributes ?? {};
   const platform = hass?.entities?.[id]?.platform;
-  if (platform ? platform !== "frigate" : !(at.camera_name && at.client_id)) return null;
+  return platform ? platform === "frigate" : !!(at.camera_name && at.client_id);
+};
+const bmFrigate = (hass, id, config) => {
+  if (!bmIsFrigate(hass, id)) return null;
+  const at = hass.states?.[id]?.attributes ?? {};
   const fc = { ...BM_FRIGATE_DEFAULTS, ...config?.frigate };
   if (fc.player === "home_assistant") return null;
   const name = at.camera_name || id.replace(/^camera\./, "");
@@ -98,9 +102,13 @@ const BM_QUALITY_KEY = "baby-monitor-card-quality";
 // Frigate integration's proxy, on a path signed by Home Assistant (a browser WebSocket carries no token). A session
 // that brings no picture within BM_FRIGATE_TIMEOUT_MS says so (bm-frigate-failed): Home Assistant's player instead.
 const BM_FRIGATE_TIMEOUT_MS = 15000;
-// The sources that brought no picture → when, left out for BM_FRIGATE_FORGET_MS
+// The sources that brought no picture → when, left out for BM_FRIGATE_FORGET_MS, then until the stream starts again: the
+// player that took over is never cut to try Frigate once more
 const BM_FRIGATE_FORGET_MS = 300000;
 const bmFrigateFailed = new Map();
+const bmFrigateForget = () => {
+  for (const [key, at] of bmFrigateFailed) if (Date.now() - at > BM_FRIGATE_FORGET_MS) bmFrigateFailed.delete(key);
+};
 class BmFrigatePlayer extends HTMLElement {
   static elementProperties = new Map([["hass", {}]]);
 
@@ -217,7 +225,9 @@ class BmFrigatePlayer extends HTMLElement {
     }
     this._starting = true;
     const run = ++this._run;
-    this._timer = setTimeout(() => this._fail(), BM_FRIGATE_TIMEOUT_MS);
+    // An answer that comes late, for a session closed since (moved in the page), says nothing of the new one
+    const fail = () => run === this._run && this._fail();
+    this._timer = setTimeout(fail, BM_FRIGATE_TIMEOUT_MS);
     try {
       const { path } = await this._hass.callWS({
         type: "auth/sign_path",
@@ -236,7 +246,7 @@ class BmFrigatePlayer extends HTMLElement {
         if (this._video.srcObject !== media) this._video.srcObject = media;
       };
       pc.onconnectionstatechange = () => {
-        if (pc.connectionState === "failed") this._fail();
+        if (pc.connectionState === "failed") fail();
       };
       const ws = new WebSocket(http.replace(/^http/, "ws"));
       this._ws = ws;
@@ -250,7 +260,7 @@ class BmFrigatePlayer extends HTMLElement {
           await pc.setLocalDescription(offer);
           send("webrtc/offer", offer.sdp);
         } catch (_e) {
-          this._fail();
+          fail();
         }
       };
       ws.onmessage = (ev) => {
@@ -260,17 +270,17 @@ class BmFrigatePlayer extends HTMLElement {
         } catch (_e) {
           return;
         }
-        if (msg.type === "webrtc/answer") pc.setRemoteDescription({ type: "answer", sdp: msg.value }).catch(() => this._fail());
+        if (msg.type === "webrtc/answer") pc.setRemoteDescription({ type: "answer", sdp: msg.value }).catch(fail);
         else if (msg.type === "webrtc/candidate" && msg.value) pc.addIceCandidate({ candidate: msg.value, sdpMid: "0" }).catch(() => {});
-        else if (msg.type === "error") this._fail();
+        else if (msg.type === "error") fail();
       };
-      ws.onerror = () => this._fail();
+      ws.onerror = fail;
       // go2rtc keeps the socket open for the session: closed before the picture, the stream is not there
       ws.onclose = () => {
-        if (!this._shown) this._fail();
+        if (!this._shown) fail();
       };
     } catch (_e) {
-      if (run === this._run) this._fail();
+      fail();
     } finally {
       if (run === this._run) this._starting = false;
     }
@@ -305,6 +315,7 @@ class BmCameraStream extends HTMLElement {
     this._tries = 0;
     this._player = null;
     this._frigate = null;
+    bmFrigateForget();
     this.addEventListener("bm-frigate-failed", (ev) => {
       ev.stopPropagation();
       if (ev.target !== this._player || !this._frigate) return;
@@ -408,6 +419,7 @@ class BmCameraStream extends HTMLElement {
     if (!this._hls.has(id) || this._hlsFailed.has(id) || this._alone.has(id)) this._failed.delete(id);
     this._hlsFailed.delete(id);
     this._tries = 0;
+    bmFrigateForget();
   }
 
   // Whether HLS plays alone, in place of a WebRTC that failed
@@ -507,7 +519,7 @@ class BmCameraStream extends HTMLElement {
     const id = obj?.entity_id;
     const live = !!id && (obj.attributes?.supported_features & BM_STREAM_FEATURE) !== 0;
     const f = this._frigate;
-    if (live && f && !(Date.now() - bmFrigateFailed.get(f.key) < BM_FRIGATE_FORGET_MS)) {
+    if (live && f && !bmFrigateFailed.has(f.key)) {
       const p = this._player;
       if (p?.localName !== "bm-frigate-player" || p.source.key !== f.key) {
         const player = document.createElement("bm-frigate-player");
@@ -1410,13 +1422,18 @@ class BabyMonitorCard extends RcCard {
     return `<${tag} class="lbl"${attrs}><span class="rec"></span><span class="lt">${live}</span>${motion}${sound}</${tag}>`;
   }
 
+  // Why there is no picture
+  _offWord(m) {
+    return bmIsFrigate(this._hass, m.roles.camera) ? "frigate_down" : "st_offline";
+  }
+
   _videoControls(m) {
     const cam = m.s("camera");
     const mode = this._videoMode(m);
     const btn = (v, icon, label, extra = "") => `<button class="gl vb" data-v="${v}" title="${rcEsc(label)}" aria-label="${rcEsc(label)}"${extra}><ha-icon icon="${icon}"></ha-icon></button>`;
     if (mode === "none") {
       const privacy = m.status === "privacy";
-      return `<div class="vph"><ha-icon icon="${privacy ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(privacy ? "privacy_on" : "st_offline"))}</span>
+      return `<div class="vph"><ha-icon icon="${privacy ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(privacy ? "privacy_on" : this._offWord(m)))}</span>
         ${privacy && m.roles.privacy ? `<button class="gl show" data-v="unprivacy">${rcEsc(this._t("show_camera"))}</button>` : ""}</div>`;
     }
     const left = `<div class="vtl">${mode === "live" ? this._liveLabel(m) : ""}${this._full && !this._bare.has("quality") ? this._qualitySeg(m) : ""}</div>`;
@@ -2228,7 +2245,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const pic = cam.attributes?.entity_picture;
     const picture =
       mode === "none" || !pic
-        ? `<div class="vph"><ha-icon icon="${m.status === "privacy" ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(m.status === "privacy" ? "privacy_on" : "st_offline"))}</span></div>`
+        ? `<div class="vph"><ha-icon icon="${m.status === "privacy" ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(m.status === "privacy" ? "privacy_on" : this._offWord(m)))}</span></div>`
         : `<img src="${rcEsc(pic)}" alt="">`;
     const shown = mode !== "none" && pic;
     const tools = shown ? this._miniTools() : "";

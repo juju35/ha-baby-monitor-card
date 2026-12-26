@@ -136,6 +136,7 @@ export default {
     ed_fullscreen_quality_helper: "Kameras kvalitāte pilnekrānā visiem skatītājiem; izejot atjauno iepriekšējo",
     ed_fullscreen_same: "Kā kartītē",
     ed_frigate: "Frigate",
+    frigate_down: "Frigate nav pieejams",
     ed_player: "Atskaņotājs",
     ed_player_helper: "Automātiski: Home Assistant atskaņotājs, Frigate apakšplūsma SD; Frigate: vienmēr Frigate go2rtc",
     ed_player_auto: "Automātiski",

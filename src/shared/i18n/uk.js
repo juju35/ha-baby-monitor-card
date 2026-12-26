@@ -136,6 +136,7 @@ export default {
     ed_fullscreen_quality_helper: "Якість камери на весь екран, для всіх глядачів; після виходу повертається попередня",
     ed_fullscreen_same: "Як у картці",
     ed_frigate: "Frigate",
+    frigate_down: "Frigate недоступний",
     ed_player: "Програвач",
     ed_player_helper: "Автоматично: програвач Home Assistant, підпотік Frigate для SD; Frigate: завжди go2rtc Frigate",
     ed_player_auto: "Автоматично",

@@ -149,3 +149,39 @@ test("the editor writes only what differs from the defaults of `frigate`", { ski
   await page.close();
   assert.deepEqual(r, [{ player: "auto", sd_stream: "{camera}_sub", instance: "" }, [undefined, { player: "frigate" }, undefined]]);
 });
+
+test("Frigate without the sub-stream: the player that took over is not cut to try it again; Frigate down is said", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    let skew = 0;
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + skew;
+    const update = async (change) => {
+      const cam = el._hass.states["camera.nursery"];
+      el.hass = { ...el._hass, states: { ...el._hass.states, "camera.nursery": { ...cam, ...change } } };
+      el._sig = null;
+      el._render();
+      await frames();
+    };
+    await plays();
+    $('.head [data-quality="sd"]').click();
+    await plays();
+    sockets.at(-1).onmessage({ data: JSON.stringify({ type: "error" }) });
+    const out = [await plays()];
+    skew = 301000;
+    await update({ last_updated: "later" });
+    out.push(await plays(), sockets.length);
+    // The stream started again (back on screen): Frigate gets another chance
+    el._onScreen = false;
+    el._setVisible();
+    await frames();
+    el._onScreen = true;
+    el._setVisible();
+    out.push(await plays());
+    await update({ state: "unavailable" });
+    out.push($(".vph span").textContent);
+    return out;
+  });
+  await page.close();
+  assert.deepEqual(r, ["ha-web-rtc-player", "ha-web-rtc-player", 1, "nursery_sub", "Frigate unavailable"]);
+});

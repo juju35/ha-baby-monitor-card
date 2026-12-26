@@ -136,6 +136,7 @@ export default {
     ed_fullscreen_quality_helper: "De kwaliteit van de camera op volledig scherm, voor elke kijker; daarna weer zoals ervoor",
     ed_fullscreen_same: "Zoals in de kaart",
     ed_frigate: "Frigate",
+    frigate_down: "Frigate niet beschikbaar",
     ed_player: "Speler",
     ed_player_helper: "Automatisch: speler van Home Assistant, substream van Frigate voor SD; Frigate: altijd go2rtc van Frigate",
     ed_player_auto: "Automatisch",

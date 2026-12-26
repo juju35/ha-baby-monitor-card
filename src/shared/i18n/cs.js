@@ -136,6 +136,7 @@ export default {
     ed_fullscreen_quality_helper: "Kvalita kamery na celé obrazovce, pro všechny diváky; po ukončení se vrátí předchozí",
     ed_fullscreen_same: "Jako na kartě",
     ed_frigate: "Frigate",
+    frigate_down: "Frigate nedostupný",
     ed_player: "Přehrávač",
     ed_player_helper: "Automaticky: přehrávač Home Assistant, podstream Frigate pro SD; Frigate: vždy go2rtc Frigate",
     ed_player_auto: "Automaticky",
