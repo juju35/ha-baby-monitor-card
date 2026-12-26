@@ -49,6 +49,7 @@ const bmFindMedia = (root, selector) => {
   }
   return null;
 };
+const bmMedia = (player) => bmFindMedia(player, "video") || bmFindMedia(player, "img");
 
 // Home Assistant's live player (WebRTC through go2rtc, HLS or MJPEG, whichever the camera offers) ships with the
 // picture cards, loaded on demand: building one loads it.
@@ -560,6 +561,7 @@ class BmCameraStream extends HTMLElement {
     if (!player) return;
     this._dress(player);
     this.append(player);
+    this.dispatchEvent(new Event("player-changed"));
   }
 
   _dress(player) {
@@ -1220,7 +1222,18 @@ class BabyMonitorCard extends RcCard {
     this._still = null;
     this._streamKey = null;
     this._playerReady = false;
+    this._plays = false;
     if (this._skel?.vs) this._skel.vs.innerHTML = "";
+  }
+
+  // Live once the stream shows; Connecting… before its first frame, and again when it drops.
+  _setPlays(on) {
+    if (on === !!this._plays) return;
+    this._plays = on;
+    queueMicrotask(() => {
+      this._sig = null;
+      this._render();
+    });
   }
 
   // The stream in place: Home Assistant's player (live), the camera's picture (still), or nothing. A new player only
@@ -1239,7 +1252,9 @@ class BabyMonitorCard extends RcCard {
       if (mode === "live" && customElements.get("ha-camera-stream")) {
         this._player = document.createElement("bm-camera-stream");
         this._playerReady = true;
-        vs.appendChild(this._player);
+        const player = this._player;
+        bmWatchPlay(player, () => bmMedia(player), (on) => player === this._player && this._setPlays(on));
+        vs.appendChild(player);
       } else if (mode !== "none") {
         // Still (or live while the player loads): the camera's picture.
         this._still = document.createElement("img");
@@ -1415,7 +1430,7 @@ class BabyMonitorCard extends RcCard {
     return true;
   }
 
-  // The picture's label, bottom left, as ha-camera-card's: the red dot and Live, then an amber motion icon while the
+  // The picture's label, bottom left, as ha-camera-card's: the red dot and Live (Connecting… until the stream shows), then an amber motion icon while the
   // motion sensor is on and an amber sound icon (a baby face when crying) while a sound is heard, both pulsing.
   // `tag`: a button in the compact view (it opens the live player), else a plain label.
   _liveLabel(m, tag = "span") {
@@ -1429,8 +1444,10 @@ class BabyMonitorCard extends RcCard {
     const live = rcEsc(this._t("live"));
     // hide_overlay: live — the motion and sound marks alone, nothing without any
     if (tag === "span" && this._bare.has("live")) return motion || sound ? `<span class="lbl">${motion}${sound}</span>` : "";
-    const attrs = tag === "button" ? ` data-k="live" title="${live}"` : "";
-    return `<${tag} class="lbl"${attrs}><span class="rec"></span><span class="lt">${live}</span>${motion}${sound}</${tag}>`;
+    // On a still picture, the button that starts the live view
+    if (tag === "button") return `<button class="lbl" data-k="live" title="${live}"><ha-icon icon="mdi:play"></ha-icon><span class="lt">${live}</span>${motion}${sound}</button>`;
+    const said = this._plays ? `<span class="rec"></span><span class="lt">${live}</span>` : `<span class="lt">${rcEsc(this._t("connecting"))}</span>`;
+    return `<span class="lbl">${said}${motion}${sound}</span>`;
   }
 
   // Why there is no picture
@@ -2428,6 +2445,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
       player.muted = pop.muted;
       player.controls = false;
       pop.player = player;
+      bmWatchPlay(player, () => bmMedia(player), (on) => pop.player === player && this._pop === pop && (on ? this._popLive() : this._popLost()));
       pop.el.querySelector(".pplay").appendChild(player);
     };
     if (customElements.get("ha-camera-stream")) start();
@@ -2442,6 +2460,15 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     pop.since = Date.now();
     pop.tick = setInterval(() => this._popState("live"), 1000);
     this._popState("live");
+  }
+
+  // The stream dropped: Connecting… again while the player starts it over, Unavailable past BM_CONNECT_MS
+  _popLost() {
+    const pop = this._pop;
+    if (pop?.state !== "live") return;
+    clearInterval(pop.tick);
+    this._popState("connecting");
+    pop.wait = setTimeout(() => this._popOff(), BM_CONNECT_MS);
   }
 
   // Unavailable: the stream stops, the last picture stays behind, and Retry asks again

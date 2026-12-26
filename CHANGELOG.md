@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.2 - 2026-12-26
+
+### Fixes
+- **Live** is said once the stream plays. Before its first frame, and whenever it drops, the picture and the mini card's live player say *Connecting…* (juju35/ha-camera#127).
+- **Mini card**: the button on its still picture has a play mark instead of the red dot, as that picture is not live.
+
 ## 1.12.1 - 2026-12-26
 
 ### Fixes
