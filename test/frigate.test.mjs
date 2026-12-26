@@ -218,8 +218,8 @@ test("the native camera of a Frigate one completes the card, and stands for it w
   assert.deepEqual([roles().camera, roles().frigate], ["camera.crib", undefined]);
   // Without an area, by its name
   hass.entities["camera.crib"].area_id = null;
-  assert.equal(bm.bmNative(hass, "camera.crib"), null);
-  hass.states["camera.crib"].attributes.camera_name = "crib";
+  assert.equal(bm.bmNative(hass, "camera.crib"), "camera.tapo", "remembered while Frigate is unavailable");
+  hass.states["camera.crib"].state = "idle";
   assert.equal(bm.bmNative(hass, "camera.crib"), "camera.garden");
   assert.equal(bm.bmNative(hass, "camera.tapo"), null, "not a Frigate camera");
 });
@@ -251,4 +251,44 @@ test("Frigate unavailable: the native camera plays, says so, and gives the place
   await page.close();
   const ha = "ha-web-rtc-player";
   assert.deepEqual(r, [[ha, "camera.nursery", null], [ha, "camera.tapo", "Frigate unavailable"], [ha, "camera.nursery", null]]);
+});
+
+test("Frigate unavailable: the native camera's crying sensor takes over; without one, the card is not calm", () => {
+  const hass = pair();
+  const add = (id, device_id, state) => {
+    hass.entities[id] = { entity_id: id, device_id };
+    hass.states[id] = { entity_id: id, state, attributes: {} };
+  };
+  add("binary_sensor.crib_crying", "f", "unavailable");
+  hass.states["camera.crib"].state = "unavailable";
+  hass.states["switch.tapo_privacy_mode"].state = "off";
+  const status = (config = {}) => {
+    const roles = bm.bmRoles(hass, { device: "f", ...config });
+    return [roles.cry, bm.bmStatus(hass, roles, {})];
+  };
+  assert.deepEqual(status(), ["binary_sensor.crib_crying", "offline"]);
+  add("binary_sensor.tapo_baby_cry", "t", "off");
+  assert.deepEqual(status(), ["binary_sensor.tapo_baby_cry", "calm"]);
+  hass.states["binary_sensor.tapo_baby_cry"].state = "on";
+  assert.deepEqual(status(), ["binary_sensor.tapo_baby_cry", "crying"]);
+  assert.deepEqual(status({ entities: { cry: "binary_sensor.crib_crying" } }), ["binary_sensor.tapo_baby_cry", "crying"]);
+  assert.equal(status({ entities: { cry: "" } })[0], undefined);
+  // Frigate back: its own again
+  hass.states["camera.crib"].state = "idle";
+  hass.states["binary_sensor.crib_crying"].state = "off";
+  assert.equal(status()[0], "binary_sensor.crib_crying");
+});
+
+test("the native camera found by the name Frigate gives is remembered while Frigate is unavailable", () => {
+  const hass = pair();
+  hass.entities["camera.x"] = { entity_id: "camera.x", platform: "reolink", area_id: "nursery" };
+  hass.states["camera.x"] = { state: "idle", attributes: {} };
+  hass.devices.t.name = "Tapo nursery";
+  hass.states["camera.crib"].state = "unavailable";
+  const fresh = load();
+  assert.equal(fresh.bmNative(hass, "camera.crib"), null);
+  hass.states["camera.crib"] = { state: "idle", attributes: { camera_name: "tapo_nursery" } };
+  assert.equal(fresh.bmNative(hass, "camera.crib"), "camera.tapo");
+  hass.states["camera.crib"] = { state: "unavailable", attributes: {} };
+  assert.equal(fresh.bmNative(hass, "camera.crib"), "camera.tapo");
 });

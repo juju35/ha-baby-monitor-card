@@ -848,7 +848,7 @@ class BabyMonitorCard extends RcCard {
     const cry = m.s("cry");
     if (m.status === "crying" && cry?.last_changed) return this._t("crying_for", { d: this._duration(Date.now() - Date.parse(cry.last_changed)) });
     if (m.status === "offline") {
-      const main = m.s("camera") ?? m.s("cry");
+      const main = (m.roles.frigate ? this._hass.states[m.roles.frigate] : m.s("camera")) ?? m.s("cry");
       return main?.last_changed ? this._t("offline_since", { t: this._clock(Date.parse(main.last_changed)) }) : "";
     }
     return this._climate(m);

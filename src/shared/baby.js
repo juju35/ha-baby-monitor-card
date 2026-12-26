@@ -88,6 +88,7 @@ export const bmIsFrigate = (hass, id) => {
 // The native camera (Tapo…) a Frigate camera reads, as on ha-camera: `controls_from`, else the only camera of its area
 // that does not come from Frigate, else the one of its area (or anywhere, without an area) with its name.
 const bmKey = (name) => String(name ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const bmNativeSeen = new Map();
 export const bmNative = (hass, id, config = {}) => {
   if (!id || config.controls_from === false || !bmIsFrigate(hass, id)) return null;
   if (config.controls_from) return hass.states[config.controls_from] ? config.controls_from : null;
@@ -95,14 +96,22 @@ export const bmNative = (hass, id, config = {}) => {
   const dev = (e) => hass.devices?.[e?.device_id];
   // A child device (Home Assistant 2026.12) without an area of its own: its parent's
   const area = (e) => e?.area_id || dev(e)?.area_id || hass.devices?.[dev(e)?.parent_device_id]?.area_id || null;
-  const names = (e, n) => [e?.name, dev(e)?.name_by_user, dev(e)?.name, hass.states[n]?.attributes?.friendly_name].filter(Boolean).map(bmKey);
+  const name = (e, n) => e?.name || dev(e)?.name_by_user || dev(e)?.name || hass.states[n]?.attributes?.friendly_name || n;
   const natives = Object.keys(reg).filter((n) => bmDomain(n) === "camera" && !reg[n].hidden && hass.states[n] && !bmIsFrigate(hass, n) && !/_sd_stream$/.test(n));
   const where = area(reg[id]);
   const near = where ? natives.filter((n) => area(reg[n]) === where) : [];
-  if (near.length === 1) return near[0];
-  const own = [bmKey(hass.states[id]?.attributes?.camera_name), ...names(reg[id], id)].filter(Boolean);
-  const named = (near.length ? near : natives).filter((n) => names(reg[n], n).some((x) => own.includes(x)));
-  return named.length === 1 ? named[0] : null;
+  const up = hass.states[id] && !bmGone(hass.states[id]);
+  const among = near.length ? near : natives;
+  let found = near.length === 1 ? near[0] : null;
+  // Frigate's own name goes with Frigate: the pair found while it was there, then the entity's id, which comes from it,
+  // then its name in Home Assistant
+  for (const own of [hass.states[id]?.attributes?.camera_name, up ? null : bmNativeSeen.get(id), id.replace(/^camera\./, ""), name(reg[id], id)]) {
+    if (found) break;
+    const named = own ? among.filter((n) => n === own || bmKey(name(reg[n], n)) === bmKey(own)) : [];
+    if (named.length === 1) found = named[0];
+  }
+  if (found && up) bmNativeSeen.set(id, found);
+  return found;
 };
 
 // Role → entity id. A role set in `entities:` wins; an entity takes one role only (the first rule that claims it).
@@ -135,9 +144,11 @@ export const bmRoles = (hass, config) => {
   const more = device ? bmRoles(hass, { device }) : {};
   const used = new Set(Object.values(roles));
   for (const role of Object.keys(BM_RULES)) {
-    // Frigate reads the camera itself: its quality select would change nothing here
-    if (role === "camera" || (role === "quality" && !stands) || roles[role] || set[role] !== undefined) continue;
-    if (more[role] && !used.has(more[role])) roles[role] = more[role];
+    // Frigate reads the camera itself: its quality select would change nothing here. A role emptied stays so.
+    if (role === "camera" || (role === "quality" && !stands) || (set[role] !== undefined && !set[role])) continue;
+    // Missing, or gone with Frigate (its crying sensor…): the native camera's takes over
+    const gone = !roles[role] || (bmGone(hass.states[roles[role]]) && !bmGone(hass.states[more[role]]));
+    if (gone && more[role] && !used.has(more[role])) roles[role] = more[role];
   }
   roles.native = native;
   if (stands) Object.assign(roles, { frigate: roles.camera, camera: native });
@@ -162,6 +173,8 @@ export const bmStatus = (hass, roles, config = {}) => {
   if (bmIsOn(s("cry"))) return "crying";
   if (bmIsOn(s("privacy"))) return "privacy";
   if (bmLoud(s("sound"), config)) return "noise";
+  // The picture is the native camera's, but what listened went with Frigate: not calm, nobody knows
+  if (roles.frigate && ["cry", "sound"].some((role) => roles[role] && bmGone(s(role)))) return "offline";
   return "calm";
 };
 
