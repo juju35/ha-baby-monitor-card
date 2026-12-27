@@ -1,6 +1,6 @@
 // Renders the baby monitor cards in the mock nursery and saves the README screenshots.
 // Usage: npm install && npm run build && node scripts/screenshots/baby.mjs
-// Captures (each with its -dark twin): bm-calm, bm-crying, bm-noise, bm-offline, bm-tonight, bm-recordings, bm-ptz, bm-zoom, bm-narrow, bm-mini-calm,
+// Captures (each with its -dark twin): bm-calm, bm-crying, bm-noise, bm-offline, bm-tonight, bm-recordings, bm-ptz, bm-lens, bm-lens-folded, bm-zoom, bm-narrow, bm-mini-calm,
 // bm-mini-zoom, bm-mini-crying, bm-mini-player, bm-mini-crib, bm-mini-bassinet, bm-mini-portrait,
 // bm-mini-crib-crying, bm-mini-bassinet-crying, bm-mini-portrait-crying.
 import { pair, shoot } from "./harness.mjs";
@@ -15,6 +15,8 @@ await shoot({ prefix: "bm", tag: "baby-monitor-card", shots: still("tonight", { 
 // The recordings unfolded (juju35/ha-camera#151)
 await shoot({ prefix: "bm", tag: "baby-monitor-card", shots: still("recordings", { scene: "calm", open: ".recs .fh", config: { recordings: "/media/nursery" } }), setup, ws: pageScript("calm") });
 await shoot({ prefix: "bm", tag: "baby-monitor-card", shots: still("ptz", { scene: "calm", open: '[data-v="ptz"]' }), setup, ws: pageScript("calm") });
+// A dual lens camera: the telephoto lens over the wide one, then folded
+await shoot({ prefix: "bm", tag: "baby-monitor-card", shots: [...still("lens", { scene: "calm", lens: true }), ...still("lens-folded", { scene: "calm", lens: true, open: ".lfold" })], setup, ws: pageScript("calm") });
 // Zoomed in on a point of the picture (a double tap there)
 await shoot({ prefix: "bm", tag: "baby-monitor-card", shots: still("zoom", { scene: "calm", doubleTap: [0.45, 0.6] }), setup, ws: pageScript("calm") });
 await shoot({ prefix: "bm", tag: "baby-monitor-card", shots: still("narrow", { scene: "calm", width: 300 }), setup, ws: pageScript("calm") });

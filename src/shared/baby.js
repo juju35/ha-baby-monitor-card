@@ -3,9 +3,12 @@
 // roles by their domain, device class and name (entity id and translation key), and `entities:` in the config sets
 // or replaces any of them. Baby Buddy's last feed and diaper sensors are found anywhere.
 
+import { bmDeviceFamily, bmLensOf, bmLensView, bmOtherLens } from "./dual-lens.js";
+
 // Role → how to find it among the device's entities: domains, device classes, and a pattern on the name.
 const BM_RULES = {
-  camera: { domains: ["camera"] },
+  // The wide lens of a dual lens camera first (its other one: dual-lens.js)
+  camera: { domains: ["camera"], prefer: /^(?!.*(telephoto|autotrack|_lens_[1-9]))/ },
   cry: { domains: ["binary_sensor"], name: /cry|crying|pleur|weinen|llanto/ },
   face_cover: { domains: ["binary_sensor"], name: /face.?cover/ },
   leave: { domains: ["binary_sensor"], name: /baby.?leave|out.?of.?(crib|bed)/ },
@@ -46,6 +49,8 @@ const BM_RULES = {
   det_leave: { domains: ["select", "switch"], name: /leave.*detection/ },
   det_fence: { domains: ["select", "switch"], name: /fence.*detection/ },
 };
+// What moves with a lens, on its own device with some dual lens cameras
+const BM_LENS_ROLES = ["ptz_up", "ptz_down", "ptz_left", "ptz_right", "ptz_stop", "zoom", "zoom_in", "zoom_out", "preset"];
 export const BM_DETECTIONS = ["det_cry", "det_face", "det_sleep", "det_leave", "det_fence"];
 export const BM_ROLES = [...Object.keys(BM_RULES), "last_feed", "last_diaper"];
 // Night light, lullaby and mute: the roles a tap changes.
@@ -61,9 +66,13 @@ export const bmGone = (state) => !state || BM_GONE.has(state.state);
 const bmCandidates = (hass, config) => {
   const reg = hass.entities ?? {};
   const ids = Object.keys(hass.states ?? {});
-  if (config.device) return ids.filter((id) => reg[id]?.device_id === config.device && !reg[id]?.hidden);
+  if (config.device) {
+    // …and those of its lenses, or of the camera it is a lens of (Home Assistant 2026.12)
+    const family = bmDeviceFamily(hass, config.device);
+    return ids.filter((id) => family.includes(reg[id]?.device_id) && !reg[id]?.hidden);
+  }
   if (config.area) {
-    const devArea = (d) => hass.devices?.[d]?.area_id;
+    const devArea = (d) => hass.devices?.[d]?.area_id ?? hass.devices?.[hass.devices?.[d]?.parent_device_id]?.area_id;
     return ids.filter((id) => {
       const e = reg[id];
       return e && !e.hidden && (e.area_id ? e.area_id === config.area : devArea(e.device_id) === config.area);
@@ -157,6 +166,34 @@ export const bmRoles = (hass, config) => {
   roles.native = native;
   if (stands) Object.assign(roles, { frigate: roles.camera, camera: native });
   return roles;
+};
+
+// The roles of a dual lens camera with one lens large: `camera` that one, `small_lens` the other, `first_lens` the one
+// they are kept by. `second_lens` in the config: the other lens (a camera entity), or false for none; found by itself
+// otherwise. The arrows, the zoom and the positions are the large lens' own, when each has its own.
+export const bmLensRoles = (hass, config, roles) => {
+  const asked = config.second_lens;
+  if (!roles.camera || asked === false || asked === "none") return roles;
+  const set = config.entities ?? {};
+  const pair = [roles.camera, asked || (bmIsFrigate(hass, roles.camera) || roles.frigate ? null : bmOtherLens(hass, roles.camera))];
+  if (!hass.states[pair[1]] || pair[0] === pair[1]) return roles;
+  // Found: the first lens (the wide one) is the large one, unless the camera was set by hand
+  if (!asked && !set.camera && bmLensOf(hass, pair[1]).n < bmLensOf(hass, pair[0]).n) pair.reverse();
+  const [first] = pair;
+  if (bmLensView(first).swap) pair.reverse();
+  const [camera, small_lens] = pair;
+  const out = { ...roles, camera, small_lens, first_lens: first };
+  const reg = hass.entities ?? {};
+  const [large, small] = [camera, small_lens].map((id) => reg[id]?.device_id);
+  if (!large || large === small) return out;
+  const own = Object.keys(hass.states).filter((id) => reg[id]?.device_id === large && !reg[id].hidden);
+  for (const role of BM_LENS_ROLES) {
+    if (set[role] !== undefined) continue;
+    const found = own.find((id) => bmMatch(hass, id, BM_RULES[role]));
+    if (found) out[role] = found;
+    else if (reg[out[role]]?.device_id === small) delete out[role];
+  }
+  return out;
 };
 
 // A number from a state, or null.

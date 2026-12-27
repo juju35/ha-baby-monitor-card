@@ -37,7 +37,7 @@ const BM_LENS_READ_MS = 1000;
 // alone (Reolink takes 3 seconds and more over each value).
 const BM_LENS_SEND_MS = 400;
 // What `hide_overlay` may leave out of the video
-const BM_OVERLAY = ["live", "quality", "sound", "pip", "details", "full", "ptz", "optical_zoom", "preset", "light", "track", "siren"];
+const BM_OVERLAY = ["live", "quality", "sound", "pip", "details", "full", "ptz", "optical_zoom", "preset", "talk", "light", "track", "siren"];
 // Out of fullscreen with the card out of the screen: the stream stops after this long (ms).
 const BM_BACK_MS = 3000;
 // The camera's still, when the video is not live: fetched again this often (ms).
@@ -314,6 +314,7 @@ class BmCameraStream extends HTMLElement {
     this._controls = false;
     this._caps = new Map(); // entity → true (WebRTC), false, or the pending request
     this._hls = new Set(); // entities that offer HLS too
+    this._twoWay = new Set(); // entities that take a microphone
     this._failed = new Set(); // entities whose WebRTC session brought no video
     this._hlsFailed = new Set(); // entities whose HLS brought none either: Home Assistant's player
     this._alone = new Set(); // entities whose HLS stopped during a trial: one session at a time
@@ -413,6 +414,18 @@ class BmCameraStream extends HTMLElement {
     return this._player?.updateComplete ?? Promise.resolve(true);
   }
 
+  // Two-way audio (talk.js): Home Assistant's WebRTC player has the microphone, which browsers give to HTTPS pages only
+  get canTalk() {
+    const p = this._player;
+    return !!window.isSecureContext && p?.localName === "ha-web-rtc-player" && typeof p.toggleMicrophone === "function" && this._twoWay.has(p.entityid);
+  }
+  get micState() {
+    return this._player?.microphoneState || "off";
+  }
+  toggleMicrophone() {
+    return this.canTalk ? Promise.resolve(this._player.toggleMicrophone()) : Promise.reject(new Error("no microphone"));
+  }
+
   _pass(key, v) {
     if (this._player) this._player[key] = v;
   }
@@ -495,6 +508,7 @@ class BmCameraStream extends HTMLElement {
     this._dress(trial);
     trial.style.cssText = "";
     this.dispatchEvent(new Event("load", { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event("bm-player"));
   }
 
   // WebRTC alone when the camera offers it; asked once per camera.
@@ -509,6 +523,7 @@ class BmCameraStream extends HTMLElement {
         (caps) => {
           this._caps.set(id, !!caps?.frontend_stream_types?.includes("web_rtc"));
           if (caps?.frontend_stream_types?.includes("hls")) this._hls.add(id);
+          if (caps?.two_way_audio === true) this._twoWay.add(id);
         },
         () => this._caps.set(id, false),
       )
@@ -565,10 +580,12 @@ class BmCameraStream extends HTMLElement {
     this._stopTrial();
     this._player?.remove();
     this._player = player;
-    if (!player) return;
-    this._dress(player);
-    this.append(player);
-    this.dispatchEvent(new Event("player-changed"));
+    if (player) {
+      this._dress(player);
+      this.append(player);
+      this.dispatchEvent(new Event("player-changed"));
+    }
+    this.dispatchEvent(new Event("bm-player"));
   }
 
   _dress(player) {
@@ -713,7 +730,10 @@ class BabyMonitorCard extends RcCard {
       if (w === this._fitWidth) return;
       this._fitWidth = w;
       cancelAnimationFrame(this._fitFrame);
-      this._fitFrame = requestAnimationFrame(() => this._fitPill());
+      this._fitFrame = requestAnimationFrame(() => {
+        this._fitPill();
+        this._lens2?.resized();
+      });
     });
     this._resize.observe(this);
   }
@@ -735,6 +755,7 @@ class BabyMonitorCard extends RcCard {
     if (this._pic?.k > 1) this._pic.reset();
     this._wake(false);
     this._idle?.stop();
+    this._lens2?.stop();
     this._fullQuality(false, true);
     // Left (another view, a conditional card hidden): the stream stops, the fullscreen ends.
     this._full = false;
@@ -785,7 +806,7 @@ class BabyMonitorCard extends RcCard {
   _collect() {
     const hass = this._hass;
     const c = this._config;
-    const roles = bmRoles(hass, c);
+    const roles = bmLensRoles(hass, c, bmRoles(hass, c));
     this._roles = roles;
     const s = (role) => (roles[role] ? hass.states[roles[role]] : undefined);
     const status = bmStatus(hass, roles, c);
@@ -1082,7 +1103,7 @@ class BabyMonitorCard extends RcCard {
       return [id, st?.state, st?.last_changed, st?.attributes?.brightness, st?.attributes?.options];
     });
     if (!this._full && this._sirenAsk) this._askSiren(false);
-    const video = [this._full, this._pseudo, this._ptzOpen, this._muted, this._visible, this._playerReady, this._sirenAsk];
+    const video = [this._full, this._pseudo, this._ptzOpen, this._muted, this._visible, this._playerReady, this._sirenAsk, this._player?.canTalk];
     if (!this._changed([states, m.status, m.ribbon, m.night, dark, night, this._open, video])) {
       this._updatePlayer(m);
       if (this._recs) this._recs.hass = this._hass;
@@ -1127,9 +1148,13 @@ class BabyMonitorCard extends RcCard {
       });
       this._idle = new BmVideoIdle(vid, {
         after: () => Math.max(0, Number(this._config.overlay_timeout) || 0) * 1000,
-        busy: () => !!this._held || !!this._lensDrag || !!this._sirenAsk,
+        busy: () => !!this._held || !!this._lensDrag || !!this._sirenAsk || !!this._talk?.held,
       });
       this._idle.wake();
+      // A finger held on the talk button, or on the second lens' pill, opens no menu
+      rcOn(vid, "contextmenu", (ev) => {
+        if (ev.composedPath().some((n) => ["talk", "lens_open"].includes(n.dataset?.v))) ev.preventDefault();
+      });
       rcOn(vid, "click", (ev) => this._onVideoClick(ev));
       rcOn(vid, "pointerdown", (ev) => this._onPtzDown(ev));
       rcOn(vid, "keydown", (ev) => this._onVideoKey(ev));
@@ -1155,6 +1180,8 @@ class BabyMonitorCard extends RcCard {
     // The stream first: the label over it says whether this very player shows it
     this._syncStream(m);
     rcMorph(k.vctl, shown ? this._videoControls(m) : "");
+    this._talk?.sync();
+    this._syncLens2(m);
     if (this._config.navigation_path && parts.some(([el]) => el === k.top)) {
       const h = k.top.querySelector(".head");
       if (h) rcBindNav(h, this._config.navigation_path);
@@ -1174,7 +1201,8 @@ class BabyMonitorCard extends RcCard {
     const box = this._skel?.recs;
     if (!box) return;
     const c = this._config;
-    const entity = m.roles.camera;
+    // The same for both lenses: one memory card, one folder
+    const entity = m.roles.first_lens ?? m.roles.camera;
     const recordings = !entity || c.recordings === false || (c.recordings_admin_only && this._hass.user?.is_admin === false) ? null : bmRecConf(c.recordings) || bmRecTapo(this._hass, entity) || (m.roles.native ? bmRecTapo(this._hass, m.roles.native) : null);
     const [source] = bmRecSources(this._hass, [{ key: entity, name: "", recordings }], () => this._items && this._syncRecs(this._items));
     box.hidden = !source;
@@ -1246,6 +1274,8 @@ class BabyMonitorCard extends RcCard {
   }
 
   _dropStream() {
+    this._talk?.stop();
+    this._talk = null;
     if (!this._full) this._fullQuality(false, true);
     this._player = null;
     this._still = null;
@@ -1282,6 +1312,9 @@ class BabyMonitorCard extends RcCard {
         this._player = document.createElement("bm-camera-stream");
         this._playerReady = true;
         const player = this._player;
+        this._talk = new BmTalk(player, { button: () => this._skel?.vctl.querySelector('[data-v="talk"]'), hear: () => this._hear() });
+        // The button comes and goes with the player that can take the microphone
+        rcOn(player, "bm-player", () => queueMicrotask(() => player === this._player && this._render()));
         bmWatchPlay(player, () => bmMedia(player), (on) => player === this._player && this._setPlays(on));
         vs.appendChild(player);
       } else if (mode !== "none") {
@@ -1315,6 +1348,64 @@ class BabyMonitorCard extends RcCard {
       this._player.fitMode = this._full ? "contain" : "cover";
     }
     if (this._still && cam?.attributes?.entity_picture && !this._still.getAttribute?.("src")) this._still.src = cam.attributes.entity_picture;
+  }
+
+  // ── Hold to talk (ha-camera's, talk.js) ──
+  // Talking to the camera, its answer is heard: its sound on, at once
+  _hear() {
+    this._muted = false;
+    if (this._player) this._player.muted = false;
+    this._sig = null;
+  }
+
+  // The talk button pressed, or Enter / Space held down on it: true when it was one
+  _onTalk(ev) {
+    if (!ev.composedPath().some((n) => n.dataset?.v === "talk")) return false;
+    if (ev.button > 0) return true;
+    ev.preventDefault();
+    if (!ev.repeat) this._talk?.start(ev);
+    return true;
+  }
+
+  // ── The second lens (dual-lens.js) ──
+  _syncLens2(m) {
+    const { small_lens: small, first_lens: first } = m.roles;
+    const shown = !!small && this._videoMode(m) !== "none";
+    const name = shown ? bmLensName(this.constructor.i18n, this._lang(), this._hass, small, small === first ? 1 : 2) : "";
+    if (!name && !this._lens2) return;
+    if (!this._lens2) {
+      this._lens2 = new BmLensInset(this._skel.vid, { swap: () => this._swapLens(), fold: (fold) => this._foldLens(fold), url: (at) => this._lensStill(at) }, BM_STILL_MS);
+      this._skel.vid.appendChild(this._lens2.el);
+    }
+    this._lens2.render(name, shown && bmLensView(first).fold, (key, vars) => this._t(key, vars));
+    this._lens2.sync(shown && this._visible !== false);
+  }
+
+  // Its still picture, `at` a time; null while it is unavailable
+  _lensStill(at) {
+    const cam = this._items?.s("small_lens");
+    const pic = !bmGone(cam) && cam.attributes?.entity_picture;
+    return pic ? `${pic}${pic.includes("?") ? "&" : "?"}t=${at}` : null;
+  }
+
+  _foldLens(fold) {
+    bmLensView(this._items.roles.first_lens, { fold });
+    this._syncLens2(this._items);
+    // The button pressed is gone: the focus goes to the one in its place
+    this._lens2.el.querySelector(fold ? ".lpill" : ".inset").focus({ preventScroll: true });
+  }
+
+  // The other lens large and live; the sound stays on
+  async _swapLens() {
+    const first = this._items?.roles.first_lens;
+    if (!first) return;
+    if (document.pictureInPictureElement && bmFindMedia(this._skel?.vs, "video") === document.pictureInPictureElement) await this._pip();
+    this._stopRepeat();
+    if (this._pic?.k > 1) this._pic.reset();
+    this._lensWant = null;
+    bmLensView(first, { swap: !bmLensView(first).swap });
+    this._sig = null;
+    this._render();
   }
 
   _refreshStill() {
@@ -1649,12 +1740,13 @@ class BabyMonitorCard extends RcCard {
       : "";
     const ptzBtn =
       (ptz || lens) && !this._full ? btn("ptz", ptz ? "mdi:arrow-all" : "mdi:magnify-plus-outline", this._t(ptz ? "ptz" : "lens"), ` aria-pressed="${!!this._ptzOpen}"`) : "";
-    return `${left}${this._downMark(m)}<div class="vtr">${right}</div>${select}${pad}${lens && open ? this._lensBar(lens) : ""}<div class="vbr">${ptzBtn}</div>${this._full ? this._fullButtons(m, !!padOpen) : ""}`;
+    const talk = this._player?.canTalk && !bare.has("talk") ? btn("talk", "mdi:microphone", this._t("hold_talk"), ' aria-pressed="false"') : "";
+    return `${left}${this._downMark(m)}<div class="vtr">${right}</div>${select}${pad}${lens && open ? this._lensBar(lens) : ""}<div class="vbr">${this._full || padOpen ? "" : talk}${ptzBtn}</div>${this._full ? this._fullButtons(m, !!padOpen, talk) : ""}`;
   }
 
   // Fullscreen: the night light, tracking and the alarm in the bottom right corner (above the pan / tilt pad), as
   // ha-camera-card's corner buttons; the alarm sounds only once confirmed at the top, and stops at once.
-  _fullButtons(m, overPad) {
+  _fullButtons(m, overPad, talk) {
     const one = (v, role, icon) => {
       const st = m.s(role);
       if (!st || this._bare.has(v)) return "";
@@ -1664,7 +1756,7 @@ class BabyMonitorCard extends RcCard {
       const label = v === "siren" ? this._t(on ? "siren_on" : "siren_off") : this._t(`a_${v}`);
       return `<button class="gl vb fb f-${v}${on ? " on" : ""}${off ? " dis" : ""}" data-v="${v}" aria-pressed="${on}" title="${rcEsc(label)}" aria-label="${rcEsc(label)}"><ha-icon icon="${icon}"></ha-icon></button>`;
     };
-    const buttons = [one("light", "night_light", "mdi:lightbulb-night"), one("track", "track", "mdi:target-account"), one("siren", "siren", "mdi:alarm-light")].join("");
+    const buttons = [talk, one("light", "night_light", "mdi:lightbulb-night"), one("track", "track", "mdi:target-account"), one("siren", "siren", "mdi:alarm-light")].join("");
     const ask =
       this._sirenAsk && m.roles.siren
         ? `<div class="sask" role="alertdialog" aria-label="${rcEsc(this._t("siren_ask"))}"><ha-icon icon="mdi:alarm-light"></ha-icon><span>${rcEsc(this._t("siren_ask"))}</span>` +
@@ -1698,6 +1790,11 @@ class BabyMonitorCard extends RcCard {
     if (revealed) return;
     ev.stopPropagation();
     const v = b.dataset.v;
+    // Held, not tapped (_onTalk)
+    if (v === "talk") return;
+    if (v === "lens_swap") return this._swapLens();
+    if (v === "lens_fold") return this._foldLens(true);
+    if (v === "lens_open") return this._lens2.open();
     if (v === "move" || v === "lens") {
       // From the keyboard (Enter / Space): one step; the pointer moves on its press (_onPtzDown).
       if (ev.detail === 0 && !b.classList?.contains("dis")) this._nudge(b.dataset);
@@ -1759,6 +1856,8 @@ class BabyMonitorCard extends RcCard {
   // An arrow pressed: one step, then one every BM_PTZ_REPEAT_MS while held; with a stop button, one continuous move
   // from the press, stopped at the release.
   _onPtzDown(ev) {
+    if (this._onTalk(ev)) return;
+    if (!(ev.button > 0) && ev.composedPath().some((n) => n.dataset?.v === "lens_open")) this._lens2.press();
     const b = ev.composedPath().find((n) => n.dataset?.v === "move" || n.dataset?.v === "lens");
     if (!b || ev.button > 0) return;
     ev.preventDefault?.();
@@ -1804,6 +1903,7 @@ class BabyMonitorCard extends RcCard {
   // zoom's slider.
   _onVideoKey(ev) {
     if (this._qualityKey(ev)) return;
+    if ((ev.key === "Enter" || ev.key === " ") && this._onTalk(ev)) return;
     const dir = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[ev.key];
     if (!dir || ev.composedPath().some((n) => n.localName === "select" || n.localName === "input")) return;
     const b = this._skel?.vctl.querySelector(`.pa.p-${dir}`);
@@ -1963,6 +2063,8 @@ class BabyMonitorCard extends RcCard {
     .vid { position: relative; margin-top: 12px; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; width: 100%;
            background: #17152e; cursor: pointer; outline: none; }
     .vid[hidden] { display: none; }
+    /* Its own width: what is over it answers to it, in fullscreen too */
+    .vid { container-type: inline-size; }
     /* Edge to edge, as the compact view's picture: right under the banner, the card's padding cancelled */
     .vid:not(.full) { margin: 12px -12px 0; width: calc(100% + 24px); border-radius: 0; }
     .top:has(> .banner) + .vid:not(.full) { margin-top: 0; }
@@ -2064,9 +2166,9 @@ class BabyMonitorCard extends RcCard {
            color: #b4b2a9; font-size: 13px; cursor: default; }
     .vph ha-icon { --mdc-icon-size: 36px; }
     /* overlay_timeout: everything over the video fades out, but a motion or a sound heard; it cannot be pressed then */
-    .lbl, .vtl .seg, .pad, .lens, .presetsel, .vfb { transition: opacity .3s; }
-    .vid[idle] :is(.lbl:not(:has(.mot, .snd)), .vtl .seg, .vtr, .vbr, .pad, .lens, .presetsel, .vfb, .unzoom) { opacity: 0; }
-    .vid[locked] :is(.vtl .seg, .vtr, .vbr, .pad, .lens, .presetsel, .vfb, .unzoom) { pointer-events: none; }
+    .lbl, .vtl .seg, .pad, .lens, .presetsel, .vfb, .lfold, .lpill { transition: opacity .3s; }
+    .vid[idle] :is(.lbl:not(:has(.mot, .snd)), .vtl .seg, .vtr, .vbr, .pad, .lens, .presetsel, .vfb, .unzoom, .lfold, .lpill) { opacity: 0; }
+    .vid[locked] :is(.lens2, .vtl .seg, .vtr, .vbr, .pad, .lens, .presetsel, .vfb, .unzoom) { pointer-events: none; }
     .vid.full[idle] { cursor: none; }
     .gl.show { padding: 5px 12px; font-size: 12px; cursor: pointer; }
     /* The zoom level, top left (under the preset list when it shows): a tap goes back to the whole picture */
@@ -2076,6 +2178,39 @@ class BabyMonitorCard extends RcCard {
     .vctl:has(.presetsel) + .unzoom { top: 44px; }
     .vid.full .unzoom { top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); height: 40px; font-size: 15px; }
     .vid.full .vctl:has(.presetsel) + .unzoom { top: calc(max(16px, env(safe-area-inset-top)) + 38px); }
+    /* The second lens of a dual lens camera, top left: a still picture, the button that folds it, and the pill left then
+       (alone too on a video without room for the picture: BM_LENS_ROOM) */
+    .lens2 { --l2: min(190px, 36cqw); position: absolute; top: 8px; left: 8px; z-index: 1; }
+    .lens2[hidden], .vid[zoomed]:not(.full) > .vctl:has(.pad) ~ .lens2 { display: none; }
+    .inset { all: unset; position: relative; display: block; width: var(--l2); box-sizing: border-box; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 9px; cursor: pointer;
+             color: rgba(255,255,255,.7); background: #1b1e23; border: 2px solid rgba(255,255,255,.9); box-shadow: 0 2px 10px rgba(0,0,0,.35); -webkit-tap-highlight-color: transparent; }
+    .inset img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+    .inset ha-icon { visibility: hidden; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; --mdc-icon-size: 20px; }
+    .lens2:is(.off, .ko) .inset img { visibility: hidden; } .lens2:is(.off, .ko) .inset ha-icon { visibility: visible; }
+    .lname { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 8px); box-sizing: border-box; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 500; line-height: 17px; color: #fff;
+             background: rgba(14,16,20,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gl.lfold { position: absolute; top: 4px; left: calc(var(--l2) - 34px); }
+    .gl.lpill { display: none; gap: 6px; height: 30px; max-width: 45cqw; padding: 0 12px 0 9px; font-size: 12px; font-weight: 500; cursor: pointer; touch-action: manipulation;
+                user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    .lpill ha-icon { flex: none; } .lpill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .inset:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .lens2.folded :is(.inset, .gl.lfold) { display: none; } .lens2.folded .gl.lpill { display: inline-flex; }
+    @container (max-width: 339px) { .lens2 :is(.inset, .gl.lfold) { display: none; } .lens2 .gl.lpill { display: inline-flex; } }
+    .vctl:has(.presetsel) ~ .lens2 { top: 44px; }
+    .vid[zoomed] .lens2 { margin-top: 44px; }
+    .vid.full .lens2 { --l2: clamp(140px, 26cqw, 320px); top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); }
+    .vid.full .vctl:has(.presetsel) ~ .lens2 { top: calc(max(16px, env(safe-area-inset-top)) + 38px); }
+    .vid.full .gl.lfold { width: 40px; height: 40px; left: calc(var(--l2) - 44px); }
+    .vid.full .gl.lpill { height: 40px; font-size: 14px; padding: 0 16px 0 12px; }
+    .vid.full .lname { font-size: 13px; line-height: 20px; }
+    /* Hold to talk: red once the camera hears, pulsing until then; larger in fullscreen */
+    [data-v="talk"], [data-p="talk"] { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    :is([data-v="talk"], [data-p="talk"]):is(.held, .on) { color: #ff5a52; box-shadow: inset 0 0 0 1px rgba(255,90,82,.8); }
+    :is([data-v="talk"], [data-p="talk"]).held:not(.on) ha-icon { animation: bm-siren .8s ease-in-out infinite; }
+    :is([data-v="talk"], [data-p="talk"]).dis { opacity: .45; cursor: default; }
+    @media (prefers-reduced-motion: reduce) { :is([data-v="talk"], [data-p="talk"]) ha-icon { animation: none !important; } }
+    .vfb { align-items: center; }
+    .vfb [data-v="talk"] { width: 56px; height: 56px; } .vfb [data-v="talk"] ha-icon { --mdc-icon-size: 26px; }
     /* The round pan / tilt pad, bottom right, light enough to see through. */
     .pad { position: absolute; right: 8px; bottom: 44px; width: 108px; height: 108px; border-radius: 50%;
            background: rgba(20,20,30,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); backdrop-filter: blur(3px); }
@@ -2298,6 +2433,8 @@ const bmSchema = (booleans) => (lang, hass, config) => [
   { name: "noise_threshold", selector: { number: { min: 20, max: 120, step: 1, unit_of_measurement: "dB", mode: "box" } } },
   // A Frigate camera: the native one it reads, found by itself unless set
   ...(bmEditsFrigate(hass, config) ? [{ name: "controls_from", selector: { entity: { filter: [{ domain: "camera" }] } } }] : []),
+  // The other lens of a dual lens camera, found by itself with some (false, in YAML: none)
+  ...(config?.second_lens === false ? [] : [{ name: "second_lens", selector: { entity: { filter: [{ domain: "camera" }] } } }]),
   // Frigate cameras: the player and the SD sub-stream (`instance` in YAML)
   {
     type: "expandable",
@@ -2391,7 +2528,7 @@ const BM_MINI_STYLES = `
     @keyframes bm-spin { to { transform: rotate(360deg); } }
     .pretry { all: unset; pointer-events: auto; cursor: pointer; padding: 3px 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); color: #fff !important; }
     .ptools { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 6px; }
-    .pop:not(.live) .ptools [data-p="sound"], .pop:not(.live) .ptools [data-p="full"] { display: none; }
+    .pbtn[hidden], .pop:not(.live) .ptools [data-p="talk"]:not(.held), .pop:not(.live) .ptools [data-p="sound"], .pop:not(.live) .ptools [data-p="full"] { display: none; }
     .pvid:fullscreen { border-radius: 0; }
     @media (prefers-reduced-motion: reduce) { .pstate .rec, .pspin { animation: none; } }
 `;
@@ -2597,10 +2734,20 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     el.innerHTML =
       `<div class="phead"><span class="pname">${rcEsc(name)}</span><span class="pstate"></span>${btn("close", "mdi:close", this._t("close"))}</div>` +
       `<div class="pvid">${post ? `<img class="ppost" alt="" src="${rcEsc(post)}">` : ""}<div class="pplay"></div><div class="pover"></div>` +
-      `<div class="ptools">${btn("sound", "mdi:volume-off", this._t("sound_on"))}` +
+      `<div class="ptools">${this._bare.has("talk") ? "" : btn("talk", "mdi:microphone", this._t("hold_talk"))}${btn("sound", "mdi:volume-off", this._t("sound_on"))}` +
       `${document.fullscreenEnabled ? btn("full", "mdi:fullscreen", this._t("fullscreen")) : ""}` +
       `${btn("details", "mdi:information-outline", this._t("details"))}</div></div>`;
     rcOn(el, "click", (ev) => this._popClick(ev));
+    const talkButton = el.querySelector('[data-p="talk"]');
+    if (talkButton) talkButton.hidden = true;
+    const talk = (ev) => {
+      if (!talkButton?.contains(ev.composedPath()[0]) || ev.button > 0 || (ev.type === "keydown" && ev.key !== "Enter" && ev.key !== " ")) return;
+      ev.preventDefault();
+      if (!ev.repeat) this._pop?.talk?.start(ev);
+    };
+    rcOn(el, "pointerdown", talk);
+    rcOn(el, "keydown", talk);
+    rcOn(el, "contextmenu", (ev) => talkButton?.contains(ev.composedPath()[0]) && ev.preventDefault());
     // The player's first frame (a load event coming up from it; not the blurred picture behind it)
     rcOn(el, "load", (ev) => ev.target !== el.querySelector(".ppost") && this._popLive(), true);
     this.shadowRoot.appendChild(el);
@@ -2645,6 +2792,11 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
       player.muted = pop.muted;
       player.controls = false;
       pop.player = player;
+      const button = pop.el.querySelector('[data-p="talk"]');
+      if (button) {
+        pop.talk = new BmTalk(player, { button: () => button, hear: () => pop.muted && this._popSound() });
+        rcOn(player, "bm-player", () => (button.hidden = !player.canTalk));
+      }
       bmWatchPlay(player, () => bmMedia(player), (on) => pop.player === player && this._pop === pop && (on ? this._popLive() : this._popLost()));
       pop.el.querySelector(".pplay").appendChild(player);
     };
@@ -2684,6 +2836,8 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     clearTimeout(pop.wait);
     clearInterval(pop.tick);
     clearInterval(pop.look);
+    pop.talk?.stop();
+    pop.talk = null;
     pop.player?.remove();
     pop.player = null;
   }
@@ -2729,6 +2883,18 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     if (restore) this.shadowRoot.querySelector('[data-k="live"]')?.focus({ preventScroll: true });
   }
 
+  // The sound of the live player, on or off
+  _popSound() {
+    const pop = this._pop;
+    pop.muted = !pop.muted;
+    if (pop.player) pop.player.muted = pop.muted;
+    const b = pop.el.querySelector('[data-p="sound"]');
+    b.firstElementChild.setAttribute("icon", pop.muted ? "mdi:volume-off" : "mdi:volume-high");
+    const label = this._t(pop.muted ? "sound_on" : "sound_off");
+    b.title = label;
+    b.setAttribute("aria-label", label);
+  }
+
   _popClick(ev) {
     ev.stopPropagation();
     const b = ev.composedPath().find((n) => n.dataset?.p);
@@ -2738,14 +2904,8 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     if (p === "close") this._closePlayer(true);
     else if (p === "retry") this._popConnect();
     else if (p === "details") rcMoreInfo(this, pop.entity);
-    else if (p === "sound") {
-      pop.muted = !pop.muted;
-      if (pop.player) pop.player.muted = pop.muted;
-      b.firstElementChild.setAttribute("icon", pop.muted ? "mdi:volume-off" : "mdi:volume-high");
-      const label = this._t(pop.muted ? "sound_on" : "sound_off");
-      b.title = label;
-      b.setAttribute("aria-label", label);
-    } else if (p === "full") {
+    else if (p === "sound") this._popSound();
+    else if (p === "full") {
       if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
       else pop.el.querySelector(".pvid").requestFullscreen?.().catch(() => {});
     }

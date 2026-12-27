@@ -4,6 +4,8 @@
 
 ### Features
 - **Optical zoom** (as on ha-camera): with the pan and tilt arrows, a bar moves the camera's own lens: − and + (hold to keep zooming), with a slider between them when the camera tells its zoom. Found by itself on the device: a zoom `number` (Reolink, UniFi Protect), else the zoom buttons (Reolink's *PTZ zoom in* and *PTZ zoom out*, to enable in Home Assistant). `hide_overlay` takes `optical_zoom`; `ptz: false` leaves it out with the arrows.
+- **Dual lens cameras** (Tapo C840, Reolink): one lens large and live, the other a small still picture over it (one stream only), on the card and in fullscreen. A tap on it swaps the lenses, its − button folds it. Found by itself; `second_lens` sets it for other cameras, or `false` leaves it out.
+- **Hold to talk**: a microphone button speaks through the camera while it is held, red once the camera hears you; the camera's sound comes on for the answer. On the video, in fullscreen and in the mini card's live player. It is Home Assistant's own two-way audio: the button shows for the cameras whose integration supports it (Tapo Cameras, Reolink, Ring), over WebRTC, when Home Assistant is opened over HTTPS. `hide_overlay: [talk]` leaves it out.
 
 ### Fixes
 - **Pan and tilt**: an arrow whose button was never pressed before can be pressed. It was greyed out until pressed elsewhere in Home Assistant.

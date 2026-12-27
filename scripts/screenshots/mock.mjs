@@ -68,12 +68,13 @@ export const pageScript = (scene) => `(() => {
 })();`;
 
 // The camera's still: a crib in night vision (grey), or by day.
-const picture = (day) => {
+const picture = (day, box = "0 0 320 180") => {
   const bg = day ? "#d9d4cc" : "#2b2b2b";
   const fg = day ? "#b7aea2" : "#4a4a4a";
   const hi = day ? "#f1ece4" : "#6a6a6a";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="${bg}"/><rect x="40" y="40" width="240" height="120" rx="8" fill="${fg}"/><ellipse cx="170" cy="112" rx="70" ry="22" fill="${hi}"/><circle cx="96" cy="104" r="15" fill="${hi}"/>${Array.from({ length: 12 }, (_, i) => `<rect x="${48 + i * 20}" y="40" width="4" height="120" fill="${bg}" opacity=".7"/>`).join("")}</svg>`;
-  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"><rect width="320" height="180" fill="${bg}"/><rect x="40" y="40" width="240" height="120" rx="8" fill="${fg}"/><ellipse cx="170" cy="112" rx="70" ry="22" fill="${hi}"/><circle cx="96" cy="104" r="15" fill="${hi}"/>${Array.from({ length: 12 }, (_, i) => `<rect x="${48 + i * 20}" y="40" width="4" height="120" fill="${bg}" opacity=".7"/>`).join("")}</svg>`;
+  // The card adds its "?t=…": after the "#", out of the picture
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}${box === "0 0 320 180" ? "" : "#"}`;
 };
 
 export const setup = (s) => {
@@ -107,7 +108,9 @@ export const setup = (s) => {
     "sensor.baby_last_feeding": st("sensor.baby_last_feeding", new Date(now - 135 * 60000).toISOString(), { device_class: "timestamp" }),
     "sensor.baby_last_diaper_change": st("sensor.baby_last_diaper_change", new Date(now - 65 * 60000).toISOString(), { device_class: "timestamp" }),
   };
-  const entities = Object.fromEntries(Object.keys(states).map((id) => [id, reg(id)]));
+  // Its second lens, closer to the baby
+  if (s.lens) states["camera.nursery_telephoto"] = { ...states["camera.nursery"], entity_id: "camera.nursery_telephoto", attributes: { friendly_name: "Nursery Telephoto", entity_picture: picture(day, "70 78 130 73") } };
+  const entities = Object.fromEntries(Object.keys(states).map((id) => [id, reg(id, id.endsWith("telephoto") ? { translation_key: "telephoto" } : {})]));
   entities["sensor.baby_last_feeding"] = { entity_id: "sensor.baby_last_feeding", platform: "babybuddy" };
   entities["sensor.baby_last_diaper_change"] = { entity_id: "sensor.baby_last_diaper_change", platform: "babybuddy" };
   return {

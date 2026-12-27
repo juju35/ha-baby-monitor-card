@@ -329,3 +329,130 @@ test("optical zoom: its bar with the pad, a slider when the camera tells its zoo
   ]);
   await page.close();
 });
+
+// The mock nursery's C840 with its telephoto lens, and a microphone, on an HTTPS page
+const mountLenses = async (tag, options = {}, width = 400) => {
+  const page = await harness.openServedPage(browser, { theme: "light", width, script: mock.pageScript("calm") });
+  page.errors = [];
+  page.on("pageerror", (err) => page.errors.push(err.message));
+  const { hass, config } = mock.setup({ scene: "calm", theme: "light", lens: true, config: { animations: false } });
+  await page.evaluate(
+    async ({ hass, config, tag }) => {
+      Element.prototype.requestFullscreen = undefined;
+      Object.defineProperty(window, "isSecureContext", { value: true });
+      window.mic = [];
+      const stand = (name, more = class extends HTMLElement {}) => customElements.get(name) || customElements.define(name, more);
+      stand("ha-camera-stream");
+      stand("ha-web-rtc-player", class extends HTMLElement {
+        microphoneState = "off";
+        async toggleMicrophone() {
+          this.microphoneState = this.microphoneState === "off" ? "on" : "off";
+          mic.push(`${this.entityid}:${this.microphoneState}${this.muted ? ":muted" : ""}`);
+          this.dispatchEvent(new CustomEvent("microphone-changed", { bubbles: true, composed: true }));
+        }
+      });
+      for (const id of ["camera.nursery", "camera.nursery_telephoto"]) hass.states[id].attributes.supported_features = 2;
+      const el = document.createElement(tag);
+      el.setConfig({ type: `custom:${tag}`, ...config });
+      window.asked = async (msg) => (msg.type === "camera/capabilities" ? { frontend_stream_types: ["web_rtc"], two_way_audio: true } : window.__ws(msg));
+      el.hass = { ...hass, themes: { darkMode: false }, callService: async () => {}, callWS: asked };
+      document.getElementById("root").appendChild(el);
+      window.el = el;
+      window.$ = (s) => el.shadowRoot.querySelector(s);
+      window.later = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+      window.fire = (node, type, pointerId = 1) => node.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, button: 0, pointerId }));
+      window.look = () => ({
+        large: $("ha-web-rtc-player").entityid,
+        inset: $(".inset").offsetWidth ? $(".lname").textContent : null,
+        pill: $(".lpill").offsetWidth ? $(".lpill").title : null,
+        full: $(".vid").classList.contains("full"),
+      });
+      await later();
+    },
+    { hass, config: { ...config, ...options }, tag },
+  );
+  return page;
+};
+
+test("dual lens camera: the telephoto lens a still picture over the wide one, swapped by a tap, folded by its button", { skip: !browser && "no Chromium or no build" }, async () => {
+  let page = await mountLenses("baby-monitor-card");
+  const look = () => page.evaluate(() => look());
+  const first = { large: "camera.nursery", inset: "Tele", pill: null, full: false };
+  assert.deepEqual(await look(), first);
+  await page.locator(".inset").click();
+  await page.waitForTimeout(400);
+  assert.deepEqual(await look(), { ...first, large: "camera.nursery_telephoto", inset: "Wide" });
+  await page.evaluate(() => el._toggleFull(true));
+  await page.locator(".inset").click();
+  await page.waitForTimeout(100);
+  assert.deepEqual(await look(), { ...first, full: true });
+  await page.locator(".lfold").click();
+  assert.deepEqual(await look(), { ...first, inset: null, pill: "Show Tele", full: true });
+  assert.equal(await page.evaluate(() => el._lens2._timer), null, "no picture asked");
+  await page.locator(".lpill").click();
+  assert.equal((await look()).inset, "Tele");
+  await page.evaluate(() => el.remove());
+  assert.equal(await page.evaluate(() => el._lens2._timer), null);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  // Too narrow for the picture: its button alone, a tap swaps
+  page = await mountLenses("baby-monitor-card", {}, 320);
+  assert.deepEqual(await look(), { ...first, inset: null, pill: "Show Tele" });
+  await page.locator(".lpill").click();
+  await page.waitForTimeout(100);
+  assert.equal((await look()).large, "camera.nursery_telephoto");
+  await page.close();
+  page = await mountLenses("baby-monitor-card", { second_lens: false });
+  assert.equal(await page.evaluate(() => !!$(".lens2")), false);
+  await page.close();
+});
+
+test("hold to talk: on the video, in fullscreen and in the mini card's live player, only while the button is held", { skip: !browser && "no Chromium or no build" }, async () => {
+  let page = await mountLenses("baby-monitor-card");
+  const r = await page.evaluate(async () => {
+    const talk = () => $('[data-v="talk"]');
+    fire(talk(), "pointerdown", 1);
+    await later();
+    const out = [talk().classList.contains("on"), $("ha-web-rtc-player").muted];
+    // An update while it is held, then another finger let go
+    el.hass = { ...el._hass };
+    fire(window, "pointerup", 2);
+    out.push(el._talk.held);
+    fire(window, "pointerup", 1);
+    await later();
+    out.push(el._talk.held, talk().classList.contains("on"), $(".vid").classList.contains("full"));
+    await el._toggleFull(true);
+    fire($('.vfb [data-v="talk"]'), "pointerdown", 1);
+    await later();
+    out.push(el._talk.held);
+    // The lenses swapped while it is held: closed
+    const stream = el._talk;
+    await el._swapLens();
+    out.push(stream.held);
+    return out;
+  });
+  assert.deepEqual(r, [true, false, true, false, false, false, true, false]);
+  assert.deepEqual(await page.evaluate(() => mic), ["camera.nursery:on", "camera.nursery:off", "camera.nursery:on", "camera.nursery:off"]);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  page = await mountLenses("baby-monitor-card", { hide_overlay: ["talk"] });
+  assert.equal(await page.evaluate(() => !!$('[data-v="talk"]')), false);
+  await page.close();
+  page = await mountLenses("baby-monitor-mini-card");
+  const mini = await page.evaluate(async () => {
+    $('[data-k="live"]').click();
+    await later(60);
+    $("ha-web-rtc-player").dispatchEvent(new Event("load", { bubbles: true, composed: true }));
+    const b = $('[data-p="talk"]');
+    const out = [b.hidden, getComputedStyle(b).display !== "none"];
+    fire(b, "pointerdown", 1);
+    await later();
+    out.push(b.classList.contains("on"), $("ha-web-rtc-player").muted);
+    $('[data-p="close"]').click();
+    return out;
+  });
+  assert.deepEqual(mini, [false, true, true, false]);
+  assert.deepEqual(await page.evaluate(() => mic), ["camera.nursery:on", "camera.nursery:off"]);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
