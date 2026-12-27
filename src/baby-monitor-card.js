@@ -1390,6 +1390,20 @@ class BabyMonitorCard extends RcCard {
       clearTimeout(this._lensTimer);
       this._lensWant = Number(input.value);
       input.style.setProperty("--v", this._lensPart(input.value, input.min, input.max));
+      // Let go where it started, there is no change event
+      this._lensAbort?.abort();
+      this._lensAbort = new AbortController();
+      const release = () => {
+        this._lensAbort.abort();
+        setTimeout(() => {
+          if (!this._lensDrag) return;
+          this._lensDrag = false;
+          this._lensWant = null;
+          this._sig = null;
+          this._render();
+        });
+      };
+      for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, release, { signal: this._lensAbort.signal, capture: true });
     } else this._setLens(input.dataset.lens, Number(input.value));
     return true;
   }

@@ -281,6 +281,12 @@ test("optical zoom: its bar with the pad, a slider when the camera tells its zoo
       out.reported = [input.value];
       at("3");
       out.reported.push(input.value);
+      // Dragged and let go where it started: no change event, the slider follows the camera again
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      window.dispatchEvent(new PointerEvent("pointerup"));
+      await new Promise((done) => setTimeout(done, 5));
+      at("7");
+      out.reported.push(input.value);
       $(".lens").click();
       out.open = !!$(".lens");
       const buttons = { "button.nursery_ptz_zoom_in": ["unknown"], "button.nursery_ptz_zoom_out": ["unavailable"], "button.nursery_ptz_stop": ["unknown"] };
@@ -301,7 +307,7 @@ test("optical zoom: its bar with the pad, a slider when the camera tells its zoo
   assert.deepEqual(r.range, ["0", "30", "10"]);
   assert.equal(r.asked, "16");
   assert.deepEqual(r.held, [true, "25"]);
-  assert.deepEqual(r.reported, ["25", "3"]);
+  assert.deepEqual(r.reported, ["25", "3", "7"]);
   assert.equal(r.open, true);
   assert.equal(r.slider, false);
   assert.deepEqual(r.hidden, [true, false]);
