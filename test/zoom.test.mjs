@@ -231,3 +231,87 @@ test("fullscreen_quality, overlay_timeout and hide_overlay (juju35/ha-camera#148
   assert.equal((await see()).idle, false);
   await page.close();
 });
+
+test("optical zoom: its bar with the pad, a slider when the camera tells its zoom, a stop at the release", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await harness.openServedPage(browser, { theme: "light", width: 400, script: mock.pageScript("calm") });
+  const { hass, config } = mock.setup({ scene: "calm", theme: "light", config: { animations: false } });
+  const r = await page.evaluate(
+    async ({ hass, config }) => {
+      const got = [];
+      const el = document.createElement("baby-monitor-card");
+      const $ = (s) => el.shadowRoot.querySelector(s);
+      const set = (extra) => {
+        const states = { ...hass.states };
+        const entities = { ...hass.entities };
+        for (const [id, [state, attributes = {}]] of Object.entries(extra)) {
+          states[id] = { entity_id: id, state, attributes };
+          entities[id] = { entity_id: id, device_id: "c840" };
+        }
+        el.hass = { ...hass, states, entities, themes: { darkMode: false }, callService: async (d, s, data) => got.push([d, s, data.entity_id, data.value]), callWS: window.__ws };
+      };
+      const press = async (n) => {
+        n.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true, button: 0 }));
+        window.dispatchEvent(new PointerEvent("pointerup"));
+        // The card draws the updates held back during a press right after it
+        await new Promise((done) => setTimeout(done, 5));
+      };
+      const conf = (c = {}) => el.setConfig({ type: "custom:baby-monitor-card", ...config, ...c });
+      conf();
+      const range = { min: 0, max: 30, step: 1 };
+      set({ "number.nursery_digital_zoom": ["1"] });
+      document.getElementById("root").appendChild(el);
+      $('[data-v="ptz"]').click();
+      const out = { digital: !!$(".lens") };
+      // Arrows never pressed yet (unknown) can be pressed
+      out.off = el.shadowRoot.querySelectorAll(".pa.dis").length;
+      await press($(".pa.p-left"));
+      const at = (v) => set({ "number.nursery_zoom": [v, range] });
+      at("10");
+      const input = $(".lens input");
+      out.range = [input.min, input.max, input.value];
+      await press($('.lz[data-dir="in"]'));
+      await press($('.lz[data-dir="in"]'));
+      out.asked = input.value;
+      input.value = 25;
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      at("11"); // a report while the slider is held
+      out.held = [$(".lens input") === input, input.value];
+      input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+      at("25");
+      out.reported = [input.value];
+      at("3");
+      out.reported.push(input.value);
+      $(".lens").click();
+      out.open = !!$(".lens");
+      const buttons = { "button.nursery_ptz_zoom_in": ["unknown"], "button.nursery_ptz_zoom_out": ["unavailable"], "button.nursery_ptz_stop": ["unknown"] };
+      set(buttons);
+      out.slider = !!$(".lens input");
+      await press($('.lz[data-dir="in"]'));
+      await press($('.lz[data-dir="out"]'));
+      conf({ hide_overlay: ["optical_zoom"] });
+      set(buttons);
+      out.hidden = [!!$(".pad"), !!$(".lens")];
+      out.got = got;
+      return out;
+    },
+    { hass, config },
+  );
+  assert.equal(r.digital, false);
+  assert.equal(r.off, 0);
+  assert.deepEqual(r.range, ["0", "30", "10"]);
+  assert.equal(r.asked, "16");
+  assert.deepEqual(r.held, [true, "25"]);
+  assert.deepEqual(r.reported, ["25", "3"]);
+  assert.equal(r.open, true);
+  assert.equal(r.slider, false);
+  assert.deepEqual(r.hidden, [true, false]);
+  assert.deepEqual(r.got.map((c) => c.filter((x) => x != null)), [
+    ["button", "press", "button.nursery_move_left"],
+    ["number", "set_value", "number.nursery_zoom", 13],
+    ["number", "set_value", "number.nursery_zoom", 16],
+    ["number", "set_value", "number.nursery_zoom", 25],
+    ["button", "press", "button.nursery_ptz_zoom_in"],
+    ["button", "press", "button.nursery_ptz_stop"],
+  ]);
+  await page.close();
+});

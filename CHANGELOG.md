@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.13.0 - 2026-12-27
+
+### Features
+- **Optical zoom** (as on ha-camera): with the pan and tilt arrows, a bar moves the camera's own lens: − and + (hold to keep zooming), with a slider between them when the camera tells its zoom. Found by itself on the device: a zoom `number` (Reolink, UniFi Protect), else the zoom buttons (Reolink's *PTZ zoom in* and *PTZ zoom out*, to enable in Home Assistant). `hide_overlay` takes `optical_zoom`; `ptz: false` leaves it out with the arrows.
+
+### Fixes
+- **Pan and tilt**: an arrow whose button was never pressed before can be pressed. It was greyed out until pressed elsewhere in Home Assistant.
+- An arrow pressed with Enter or Space stops the camera after its step, on cameras that move until told to stop (Reolink).
+
 ## 1.12.4 - 2026-12-27
 
 ### Fixes
