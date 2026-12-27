@@ -351,3 +351,34 @@ test("mini card live player: the stream drops, Connecting again until it plays",
   assert.deepEqual(r, ["pop live", "pop connecting", "pop live"]);
   await page.close();
 });
+
+test("a sensor's last decimals leave the card as it is, full card and mini", { skip }, async () => {
+  const page = await harness.openServedPage(browser, { theme: "light", width: 380, script: mock.pageScript("calm") });
+  const { hass, config } = mock.setup({ scene: "calm", theme: "light", config: { animations: false } });
+  for (const tag of ["baby-monitor-card", "baby-monitor-mini-card"]) {
+    const out = await page.evaluate(
+      async ({ tag, hass, config }) => {
+        const el = document.createElement(tag);
+        el.setConfig({ type: `custom:${tag}`, ...config });
+        const update = (off, darkMode = false) => {
+          const states = Object.fromEntries(
+            Object.entries(hass.states).map(([id, st]) => [id, st.state !== "" && Number.isFinite(Number(st.state)) ? { ...st, state: String(Number(st.state) + off) } : st]),
+          );
+          el.hass = { ...hass, states, language: "en", locale: { language: "en" }, themes: { darkMode }, callService: async () => {}, callWS: window.__ws };
+        };
+        update(0);
+        document.getElementById("root").replaceChildren(el);
+        await new Promise((r) => setTimeout(r, 200));
+        const inside = () => el.shadowRoot.querySelector(".banner");
+        const [first, sig] = [inside(), el._sig];
+        update(1e-5);
+        const out = { same: inside() === first, reached: el._sig !== sig };
+        update(0, true);
+        return { ...out, changed: inside() !== first };
+      },
+      { tag, hass, config },
+    );
+    assert.deepEqual(out, { same: true, reached: true, changed: true }, tag);
+  }
+  await page.close();
+});
