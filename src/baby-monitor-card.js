@@ -31,6 +31,9 @@ const BM_PTZ_HOLD_MS = 500;
 const BM_PTZ_REPEAT_MS = 350;
 // Optical zoom: how long the level asked for shows before the camera reports it.
 const BM_LENS_WAIT_MS = 8000;
+// − and + on a number: sent once they rest this long, longer than BM_PTZ_REPEAT_MS so that a button held sends its end
+// alone (Reolink takes 3 seconds and more over each value).
+const BM_LENS_SEND_MS = 400;
 // What `hide_overlay` may leave out of the video
 const BM_OVERLAY = ["live", "quality", "sound", "pip", "details", "full", "ptz", "optical_zoom", "preset", "light", "track", "siren"];
 // Out of fullscreen with the card out of the screen: the stream stops after this long (ms).
@@ -656,6 +659,7 @@ class BabyMonitorCard extends RcCard {
     }
     // hide_overlay: what is left out of the video (an entry or a list)
     this._bare = new Set([].concat(config.hide_overlay || []).filter((k) => BM_OVERLAY.includes(k)));
+    this._lensWant = null;
     super.setConfig(config);
     this._idle?.wake();
   }
@@ -1345,7 +1349,9 @@ class BabyMonitorCard extends RcCard {
   _lensBar(lens) {
     const btn = (dir, icon) => {
       const id = lens.level ?? lens[dir];
-      const off = this._hass.states[id]?.state === "unavailable";
+      const state = this._hass.states[id]?.state;
+      // A button never pressed is unknown too, but a number that is unknown cannot be stepped
+      const off = state === "unavailable" || (!!lens.level && !Number.isFinite(Number.parseFloat(state)));
       const label = rcEsc(this._t(`lens_${dir}`));
       return `<button class="lz${off ? " dis" : ""}" data-k="lens_${dir}" data-v="lens" data-dir="${dir}" data-entity="${rcEsc(id)}"${lens.level ? ' data-level="1"' : ""}${lens.stop ? ` data-stop="${rcEsc(lens.stop)}"` : ""} title="${label}" aria-label="${label}"><ha-icon icon="${icon}"></ha-icon></button>`;
     };
@@ -1364,7 +1370,8 @@ class BabyMonitorCard extends RcCard {
     return `${max > min ? Math.round(((at - min) / (max - min)) * 100) : 0}%`;
   }
 
-  _setLens(entity, value) {
+  // `rest`: sent once no other value comes for that long
+  _setLens(entity, value, rest = 0) {
     const redraw = () => {
       this._sig = null;
       this._render();
@@ -1376,8 +1383,13 @@ class BabyMonitorCard extends RcCard {
     };
     this._lensWant = value;
     clearTimeout(this._lensTimer);
-    this._lensTimer = setTimeout(drop, BM_LENS_WAIT_MS);
-    rcCall(this._hass, entity.split(".")[0], "set_value", { entity_id: entity, value });
+    clearTimeout(this._lensSend);
+    const send = () => {
+      this._lensTimer = setTimeout(drop, BM_LENS_WAIT_MS);
+      rcCall(this._hass, entity.split(".")[0], "set_value", { entity_id: entity, value });
+    };
+    if (rest) this._lensSend = setTimeout(send, rest);
+    else send();
     redraw();
   }
 
@@ -1415,7 +1427,7 @@ class BabyMonitorCard extends RcCard {
     if (!Number.isFinite(from)) return;
     const by = Math.max(step, Math.round((max - min) / 10 / step) * step);
     const to = Number(Math.max(min, Math.min(max, from + (dir === "in" ? by : -by))).toFixed(4));
-    if (to !== from) this._setLens(entity, to);
+    if (to !== from) this._setLens(entity, to, BM_LENS_SEND_MS);
   }
 
   // HD / SD as a two-way switch (ha-camera-card's): both options shown, the current one raised. For a camera whose

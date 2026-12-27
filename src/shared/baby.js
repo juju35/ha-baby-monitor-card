@@ -34,9 +34,9 @@ const BM_RULES = {
   ptz_right: { domains: ["button"], name: /(move|ptz)_right\b/ },
   ptz_stop: { domains: ["button"], name: /(move|ptz)_stop\b/ },
   // The optical zoom: a number (Reolink's zoom, UniFi Protect's zoom level), else two buttons (Reolink's ptz_zoom_*)
-  zoom: { domains: ["number", "input_number"], name: /[._ ]zoom(_level)?\b/, not: /digital/ },
-  zoom_in: { domains: ["button"], name: /[._ ]zoom_in\b/ },
-  zoom_out: { domains: ["button"], name: /[._ ]zoom_out\b/ },
+  zoom: { domains: ["number", "input_number"], name: /[._ ]zoom(_level)?\b/, not: /digital_zoom/ },
+  zoom_in: { domains: ["button"], name: /[._ ]zoom_in\b/, not: /digital_zoom/ },
+  zoom_out: { domains: ["button"], name: /[._ ]zoom_out\b/, not: /digital_zoom/ },
   preset: { domains: ["select"], name: /(^|[._ ])preset\b|ptz_preset|move_to_preset/, not: /stream|detection/ },
   quality: { domains: ["select"], name: /stream_quality/ },
   // The camera's detection settings (Tapo C840 with ha-tapo: selects off / low / normal / high, a switch for the face).

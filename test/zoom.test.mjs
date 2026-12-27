@@ -272,6 +272,7 @@ test("optical zoom: its bar with the pad, a slider when the camera tells its zoo
       await press($('.lz[data-dir="in"]'));
       await press($('.lz[data-dir="in"]'));
       out.asked = input.value;
+      await new Promise((done) => setTimeout(done, 450));
       input.value = 25;
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       at("11"); // a report while the slider is held
@@ -313,7 +314,6 @@ test("optical zoom: its bar with the pad, a slider when the camera tells its zoo
   assert.deepEqual(r.hidden, [true, false]);
   assert.deepEqual(r.got.map((c) => c.filter((x) => x != null)), [
     ["button", "press", "button.nursery_move_left"],
-    ["number", "set_value", "number.nursery_zoom", 13],
     ["number", "set_value", "number.nursery_zoom", 16],
     ["number", "set_value", "number.nursery_zoom", 25],
     ["button", "press", "button.nursery_ptz_zoom_in"],
