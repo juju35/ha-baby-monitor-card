@@ -371,10 +371,12 @@ test("a sensor's last decimals leave the card as it is, full card and mini", { s
         await new Promise((r) => setTimeout(r, 200));
         const inside = () => el.shadowRoot.querySelector(".banner");
         const [first, sig] = [inside(), el._sig];
+        // A mark that no markup has: gone once the card is written again.
+        first.setAttribute("data-was", "");
         update(1e-5);
-        const out = { same: inside() === first, reached: el._sig !== sig };
+        const out = { same: inside() === first && first.hasAttribute("data-was"), reached: el._sig !== sig };
         update(0, true);
-        return { ...out, changed: inside() !== first };
+        return { ...out, changed: inside() === first && !first.hasAttribute("data-was") };
       },
       { tag, hass, config },
     );

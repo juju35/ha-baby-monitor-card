@@ -4,7 +4,7 @@
 // alone (always at 190 px). Nothing below the top of the banner's ground strip or out of the banner. The mini card's
 // expand / collapse button is a 24 px round button 5 px from the banner's top right corner.
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { after, test } from "node:test";
 
 let harness;
@@ -205,5 +205,34 @@ test("with the classic header, a page scrolled to its end stays there when the c
     );
     assert.deepEqual(out, { moved: [], scrolled: true }, tag);
   }
+  await page.close();
+});
+
+test("a drawing in place keeps the nodes and the focus, and binds each listener once", { skip: !browser && "no Chromium or no build" }, async () => {
+  const source = readFileSync(new URL("../src/shared/in-place-redraw.js", import.meta.url), "utf8");
+  const code = source.match(/\/\/ ── In-place redraw ──[\s\S]*?rcMorphChildren\(el, next\.content\);\n\};/)[0].replace(/^export /gm, "");
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: `${code}\nwindow.rc = { rcMorph, rcOn };` });
+  const out = await page.evaluate(() => {
+    const { rcMorph, rcOn } = window.rc;
+    const card = document.body;
+    let taps = 0;
+    const draw = (rows) => {
+      rcMorph(card, rows.map(([id, text]) => `<button data-id="${id}">${text}</button>`).join(""));
+      for (const el of card.querySelectorAll("button:not([data-rc-own])")) rcOn(el, "click", () => (taps += 1));
+    };
+    draw([["a", 1], ["b", 2]]);
+    const b = card.querySelector('[data-id="b"]');
+    b.focus();
+    const own = document.createElement("button");
+    own.setAttribute("data-rc-own", "");
+    card.append(own);
+    draw([["a", 1], ["b", 3]]);
+    draw([["c", 0], ["a", 1], ["b", 4]]);
+    const focused = document.activeElement === b;
+    b.click();
+    return { taps, focused, kept: b.isConnected, own: own.isConnected, text: [...card.children].map((el) => el.textContent).join() };
+  });
+  assert.deepEqual(out, { taps: 1, focused: true, kept: true, own: true, text: "0,1,4," });
   await page.close();
 });
