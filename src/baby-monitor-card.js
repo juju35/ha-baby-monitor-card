@@ -1084,6 +1084,7 @@ class BabyMonitorCard extends RcCard {
     const active = this._byPointer ? null : root.activeElement;
     const focusKey = active?.dataset?.k ?? active?.dataset?.v;
     if (!this._skel) {
+      this._miniHtml = null;
       root.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
         <ha-card><div class="top"></div><div class="vid" tabindex="-1"><div class="vs"></div><div class="vctl"></div><button class="gl unzoom" data-v="unzoom" hidden></button></div><div class="rest"></div><div class="recs" hidden></div></ha-card>`;
       const q = (sel) => root.querySelector(sel);
@@ -1117,8 +1118,15 @@ class BabyMonitorCard extends RcCard {
     const k = this._skel;
     // Pseudo fullscreen: the card's containment (container queries) and clipping would keep the fixed video inside it.
     k.card.className = `${cls}${this._pseudo ? " pfs" : ""}`;
-    k.top.innerHTML = head;
-    k.rest.innerHTML = rest;
+    // The same header or the same tiles again (a sensor's last decimals): left as they are, with their listeners.
+    const parts = [
+      [k.top, head],
+      [k.rest, rest],
+    ].filter(([el, html]) => el._html !== html);
+    for (const [el, html] of parts) {
+      el._html = html;
+      el.innerHTML = html;
+    }
     const shown = this._videoShown(m);
     k.vid.hidden = !shown;
     k.vid.className = `vid${this._full ? " full" : ""}${this._pseudo ? " pseudo" : ""}`;
@@ -1126,14 +1134,13 @@ class BabyMonitorCard extends RcCard {
     // The stream first: the label over it says whether this very player shows it
     this._syncStream(m);
     k.vctl.innerHTML = shown ? this._videoControls(m) : "";
-    if (this._config.navigation_path) {
+    if (this._config.navigation_path && parts.some(([el]) => el === k.top)) {
       const h = k.top.querySelector(".head");
       if (h) rcBindNav(h, this._config.navigation_path);
       // The privacy switch sits in the header without the illustration: a tap on it toggles, it does not navigate.
       h?.querySelector(".ptg")?.addEventListener("click", (ev) => ev.stopPropagation());
     }
-    this._bindAfter(k.top);
-    this._bindAfter(k.rest);
+    for (const [el] of parts) this._bindAfter(el);
     this._syncRecs(m);
     if (focusKey) root.querySelector(`[data-k="${focusKey}"], [data-v="${focusKey}"]`)?.focus({ preventScroll: true });
   }
@@ -2242,6 +2249,9 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const banner = c.illustration !== false ? this._banner(m, subHtml, this._ground(m.ribbon), this._privacyToggle(m)) : this._plainHead(m, subHtml);
     const html = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
       <ha-card class="lvl-${BM_LEVEL[m.status]} st-${m.status} bn${dark ? " dk" : ""}">${banner}${this._miniBody(m)}</ha-card>`;
+    // The same content again (a sensor's last decimals): left as it is, with its listeners.
+    if (html === this._miniHtml) return this._popSync();
+    this._miniHtml = html;
     // The live player stays where it is (its stream goes on): only the card under it is drawn again
     if (this._pop?.el.isConnected) {
       const t = document.createElement("template");
