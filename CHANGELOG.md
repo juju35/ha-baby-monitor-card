@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.0 - 2026-12-27
+
+### Features
+- **Optical zoom** (as on ha-camera): with the pan and tilt arrows, a bar moves the camera's own lens: − and + (hold to keep zooming), with a slider between them when the camera tells its zoom. Found by itself on the device: a zoom `number` (Reolink, UniFi Protect), else the zoom buttons (Reolink's *PTZ zoom in* and *PTZ zoom out*, to enable in Home Assistant). `hide_overlay` takes `optical_zoom`; `ptz: false` leaves it out with the arrows.
+- **Dual lens cameras** (Tapo C840, Reolink): one lens large and live, the other a small still picture over it (one stream only), on the card and in fullscreen. A tap on it swaps the lenses, its − button folds it. Found by itself; `second_lens` sets it for other cameras, or `false` leaves it out.
+- **Hold to talk**: a microphone button speaks through the camera while it is held, red once the camera hears you; the camera's sound comes on for the answer. On the video, in fullscreen and in the mini card's live player. It is Home Assistant's own two-way audio: the button shows for the cameras whose integration supports it (Tapo Cameras, Reolink, Ring), over WebRTC, when Home Assistant is opened over HTTPS. `hide_overlay: [talk]` leaves it out.
+
+### Fixes
+- **Pan and tilt**: an arrow whose button was never pressed before can be pressed. It was greyed out until pressed elsewhere in Home Assistant.
+- **Preset positions**: the list keeps its dark look in Safari and other WebKit browsers, whatever the system draws.
+- An arrow pressed with Enter or Space stops the camera after its step, on cameras that move until told to stop (Reolink).
+- Near the end of a page, leaving fullscreen no longer scrolls the page up: a camera and the recordings.
+
 ## 1.12.4 - 2026-12-27
 
 ### Fixes

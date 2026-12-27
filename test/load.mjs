@@ -80,6 +80,7 @@ export const load = ({ now } = {}) => {
     // Looked up at each call, so a test's mock timers (t.mock.timers) apply.
     setTimeout: (...a) => globalThis.setTimeout(...a),
     clearTimeout: (id) => globalThis.clearTimeout(id),
+    requestAnimationFrame: (fn) => void globalThis.setTimeout(fn),
   };
   // window-level listeners (Escape on the confirmation popup), fired by hand with window.fire(type, ev).
   const winListeners = {};

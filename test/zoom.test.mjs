@@ -231,3 +231,294 @@ test("fullscreen_quality, overlay_timeout and hide_overlay (juju35/ha-camera#148
   assert.equal((await see()).idle, false);
   await page.close();
 });
+
+test("optical zoom: its bar with the pad, a slider when the camera tells its zoom, a stop at the release", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await harness.openServedPage(browser, { theme: "light", width: 400, script: mock.pageScript("calm") });
+  const { hass, config } = mock.setup({ scene: "calm", theme: "light", config: { animations: false } });
+  const r = await page.evaluate(
+    async ({ hass, config }) => {
+      const got = [];
+      const el = document.createElement("baby-monitor-card");
+      const $ = (s) => el.shadowRoot.querySelector(s);
+      const set = (extra) => {
+        const states = { ...hass.states };
+        const entities = { ...hass.entities };
+        for (const [id, [state, attributes = {}]] of Object.entries(extra)) {
+          states[id] = { entity_id: id, state, attributes };
+          entities[id] = { entity_id: id, device_id: "c840" };
+        }
+        el.hass = { ...hass, states, entities, themes: { darkMode: false }, callService: async (d, s, data) => got.push([d, s, data.entity_id, data.value]), callWS: window.__ws };
+      };
+      const press = async (n) => {
+        n.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true, button: 0 }));
+        window.dispatchEvent(new PointerEvent("pointerup"));
+        // The card draws the updates held back during a press right after it
+        await new Promise((done) => setTimeout(done, 5));
+      };
+      const conf = (c = {}) => el.setConfig({ type: "custom:baby-monitor-card", ...config, ...c });
+      conf();
+      const range = { min: 0, max: 30, step: 1 };
+      set({ "number.nursery_digital_zoom": ["1"] });
+      document.getElementById("root").appendChild(el);
+      $('[data-v="ptz"]').click();
+      const out = { digital: !!$(".lens") };
+      // Arrows never pressed yet (unknown) can be pressed
+      out.off = el.shadowRoot.querySelectorAll(".pa.dis").length;
+      await press($(".pa.p-left"));
+      const at = (v) => set({ "number.nursery_zoom": [v, range] });
+      at("10");
+      const input = $(".lens input");
+      out.range = [input.min, input.max, input.value];
+      await press($('.lz[data-dir="in"]'));
+      await press($('.lz[data-dir="in"]'));
+      out.asked = input.value;
+      await new Promise((done) => setTimeout(done, 450));
+      input.value = 25;
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      at("11"); // a report while the slider is held
+      out.held = [$(".lens input") === input, input.value];
+      input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+      at("25");
+      out.reported = [input.value];
+      // Let go where it started while a value is still awaited: that value holds
+      await press($('.lz[data-dir="out"]'));
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      window.dispatchEvent(new PointerEvent("pointerup"));
+      await new Promise((done) => setTimeout(done, 450));
+      out.held.push(input.value);
+      at("22");
+      at("3");
+      out.reported.push(input.value);
+      // Dragged and let go where it started: no change event, the slider follows the camera again
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      window.dispatchEvent(new PointerEvent("pointerup"));
+      await new Promise((done) => setTimeout(done, 5));
+      at("7");
+      out.reported.push(input.value);
+      $(".lens").click();
+      out.open = !!$(".lens");
+      const buttons = { "button.nursery_ptz_zoom_in": ["unknown"], "button.nursery_ptz_zoom_out": ["unavailable"], "button.nursery_ptz_stop": ["unknown"] };
+      set(buttons);
+      out.slider = !!$(".lens input");
+      await press($('.lz[data-dir="in"]'));
+      await press($('.lz[data-dir="out"]'));
+      conf({ hide_overlay: ["optical_zoom"] });
+      set(buttons);
+      out.hidden = [!!$(".pad"), !!$(".lens")];
+      out.got = got;
+      return out;
+    },
+    { hass, config },
+  );
+  assert.equal(r.digital, false);
+  assert.equal(r.off, 0);
+  assert.deepEqual(r.range, ["0", "30", "10"]);
+  assert.equal(r.asked, "16");
+  assert.deepEqual(r.held, [true, "25", "22"]);
+  assert.deepEqual(r.reported, ["25", "3", "7"]);
+  assert.equal(r.open, true);
+  assert.equal(r.slider, false);
+  assert.deepEqual(r.hidden, [true, false]);
+  assert.deepEqual(r.got.map((c) => c.filter((x) => x != null)), [
+    ["button", "press", "button.nursery_move_left"],
+    ["number", "set_value", "number.nursery_zoom", 16],
+    ["number", "set_value", "number.nursery_zoom", 25],
+    ["number", "set_value", "number.nursery_zoom", 22],
+    ["button", "press", "button.nursery_ptz_zoom_in"],
+    ["button", "press", "button.nursery_ptz_stop"],
+  ]);
+  await page.close();
+});
+
+// The mock nursery's C840 with its telephoto lens, and a microphone, on an HTTPS page
+const mountLenses = async (tag, options = {}, width = 400) => {
+  const page = await harness.openServedPage(browser, { theme: "light", width, script: mock.pageScript("calm") });
+  page.errors = [];
+  page.on("pageerror", (err) => page.errors.push(err.message));
+  const { hass, config } = mock.setup({ scene: "calm", theme: "light", lens: true, config: { animations: false } });
+  await page.evaluate(
+    async ({ hass, config, tag }) => {
+      Element.prototype.requestFullscreen = undefined;
+      Object.defineProperty(window, "isSecureContext", { value: true });
+      window.mic = [];
+      const stand = (name, more = class extends HTMLElement {}) => customElements.get(name) || customElements.define(name, more);
+      stand("ha-camera-stream");
+      stand("ha-web-rtc-player", class extends HTMLElement {
+        microphoneState = "off";
+        async toggleMicrophone() {
+          this.microphoneState = this.microphoneState === "off" ? "on" : "off";
+          mic.push(`${this.entityid}:${this.microphoneState}${this.muted ? ":muted" : ""}`);
+          this.dispatchEvent(new CustomEvent("microphone-changed", { bubbles: true, composed: true }));
+        }
+      });
+      for (const id of ["camera.nursery", "camera.nursery_telephoto"]) hass.states[id].attributes.supported_features = 2;
+      const el = document.createElement(tag);
+      el.setConfig({ type: `custom:${tag}`, ...config });
+      window.asked = async (msg) => (msg.type === "camera/capabilities" ? { frontend_stream_types: ["web_rtc"], two_way_audio: true } : window.__ws(msg));
+      el.hass = { ...hass, themes: { darkMode: false }, callService: async () => {}, callWS: asked };
+      document.getElementById("root").appendChild(el);
+      window.el = el;
+      window.$ = (s) => el.shadowRoot.querySelector(s);
+      window.later = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+      window.fire = (node, type, pointerId = 1) => node.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, button: 0, pointerId }));
+      window.look = () => ({
+        large: $("ha-web-rtc-player").entityid,
+        inset: $(".inset").offsetWidth ? $(".lname").textContent : null,
+        pill: $(".lpill").offsetWidth ? $(".lpill").title : null,
+        full: $(".vid").classList.contains("full"),
+      });
+      await later();
+    },
+    { hass, config: { ...config, ...options }, tag },
+  );
+  return page;
+};
+
+test("dual lens camera: the telephoto lens a still picture over the wide one, swapped by a tap, folded by its button", { skip: !browser && "no Chromium or no build" }, async () => {
+  let page = await mountLenses("baby-monitor-card");
+  const look = () => page.evaluate(() => look());
+  const first = { large: "camera.nursery", inset: "Tele", pill: null, full: false };
+  assert.deepEqual(await look(), first);
+  await page.locator(".inset").click();
+  await page.waitForTimeout(400);
+  assert.deepEqual(await look(), { ...first, large: "camera.nursery_telephoto", inset: "Wide" });
+  await page.evaluate(() => el._toggleFull(true));
+  await page.locator(".inset").click();
+  await page.waitForTimeout(100);
+  assert.deepEqual(await look(), { ...first, full: true });
+  await page.locator(".lfold").click();
+  assert.deepEqual(await look(), { ...first, inset: null, pill: "Show Tele", full: true });
+  assert.equal(await page.evaluate(() => el._lens2._timer), null, "no picture asked");
+  await page.locator(".lpill").click();
+  assert.equal((await look()).inset, "Tele");
+  await page.evaluate(() => el.remove());
+  assert.equal(await page.evaluate(() => el._lens2._timer), null);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  // Too narrow for the picture: its button alone, a tap swaps
+  page = await mountLenses("baby-monitor-card", {}, 320);
+  assert.deepEqual(await look(), { ...first, inset: null, pill: "Show Tele" });
+  await page.locator(".lpill").click();
+  await page.waitForTimeout(100);
+  assert.equal((await look()).large, "camera.nursery_telephoto");
+  // The compact card has no button for it: the first lens there, whatever the choice kept
+  const compact = await page.evaluate(() => {
+    const mini = document.createElement("baby-monitor-mini-card");
+    mini.setConfig({ ...el._config, type: "custom:baby-monitor-mini-card" });
+    mini.hass = el._hass;
+    el.after(mini);
+    return [mini._items.roles.camera, el._items.roles.camera];
+  });
+  assert.deepEqual(compact, ["camera.nursery", "camera.nursery_telephoto"]);
+  await page.close();
+  page = await mountLenses("baby-monitor-card", { second_lens: false });
+  assert.equal(await page.evaluate(() => !!$(".lens2")), false);
+  await page.close();
+});
+
+test("hold to talk: on the video, in fullscreen and in the mini card's live player, only while the button is held", { skip: !browser && "no Chromium or no build" }, async () => {
+  let page = await mountLenses("baby-monitor-card");
+  const r = await page.evaluate(async () => {
+    const talk = () => $('[data-v="talk"]');
+    fire(talk(), "pointerdown", 1);
+    await later();
+    const out = [talk().classList.contains("on"), $("ha-web-rtc-player").muted];
+    // An update while it is held, then another finger let go
+    el.hass = { ...el._hass };
+    fire(window, "pointerup", 2);
+    out.push(el._talk.held);
+    fire(window, "pointerup", 1);
+    await later();
+    out.push(el._talk.held, talk().classList.contains("on"), $(".vid").classList.contains("full"));
+    await el._toggleFull(true);
+    fire($('.vfb [data-v="talk"]'), "pointerdown", 1);
+    await later();
+    out.push(el._talk.held);
+    // The lenses swapped while it is held: closed
+    const stream = el._talk;
+    await el._swapLens();
+    out.push(stream.held);
+    return out;
+  });
+  assert.deepEqual(r, [true, false, true, false, false, false, true, false]);
+  assert.deepEqual(await page.evaluate(() => mic), ["camera.nursery:on", "camera.nursery:off", "camera.nursery:on", "camera.nursery:off"]);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  page = await mountLenses("baby-monitor-card", { hide_overlay: ["talk"] });
+  assert.equal(await page.evaluate(() => !!$('[data-v="talk"]')), false);
+  await page.close();
+  page = await mountLenses("baby-monitor-mini-card");
+  const mini = await page.evaluate(async () => {
+    $('[data-k="live"]').click();
+    await later(60);
+    $("ha-web-rtc-player").dispatchEvent(new Event("load", { bubbles: true, composed: true }));
+    const b = $('[data-p="talk"]');
+    const out = [b.hidden, getComputedStyle(b).display !== "none"];
+    fire(b, "pointerdown", 1);
+    await later();
+    out.push(b.classList.contains("on"), $("ha-web-rtc-player").muted);
+    $('[data-p="close"]').click();
+    return out;
+  });
+  assert.deepEqual(mini, [false, true, true, false]);
+  assert.deepEqual(await page.evaluate(() => mic), ["camera.nursery:on", "camera.nursery:off"]);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test("mini card: folded then opened again, the second lens is over the new video", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await mountLenses("baby-monitor-mini-card");
+  const zoom = () =>
+    page.evaluate(async () => {
+      $(".zoom").click();
+      await later(60);
+      return $(".vid .inset")?.offsetWidth > 0;
+    });
+  assert.deepEqual([await zoom(), await zoom(), await zoom()], [true, false, true]);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test("the lenses are read once per registry; drawn again, the second one's words are not written again", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await mountLenses("baby-monitor-card");
+  const r = await page.evaluate(async () => {
+    let reads = 0;
+    const { hass } = { hass: el._hass };
+    const entities = new Proxy({ ...hass.entities }, { ownKeys: (t) => (reads++, Reflect.ownKeys(t)) });
+    el.hass = { ...hass, entities };
+    const first = reads;
+    for (let i = 0; i < 10; i++) el.hass = { ...hass, entities, states: { ...hass.states } };
+    const again = (reads - first) / 10;
+    let writes = 0;
+    new MutationObserver((l) => (writes += l.length)).observe($(".lens2"), { subtree: true, childList: true, characterData: true, attributeFilter: ["title"] });
+    for (let i = 0; i < 3; i++) {
+      el._sig = null;
+      el._render();
+    }
+    await later();
+    return { again, writes };
+  });
+  assert.ok(r.again <= 1, `the whole registry read ${r.again} times per state`);
+  assert.equal(r.writes, 0);
+  await page.close();
+});
+
+test("out of fullscreen, the page is where it was", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await mountLenses("baby-monitor-card");
+  const r = await page.evaluate(async () => {
+    // Safari puts nothing back by itself
+    document.scrollingElement.style.overflowAnchor = "none";
+    document.body.insertAdjacentHTML("afterbegin", '<div style="height:2000px"></div>');
+    scrollTo(0, 1e6);
+    const y = [scrollY];
+    for (const on of [true, false]) {
+      await el._toggleFull(on);
+      await later(60);
+      y.push(scrollY);
+    }
+    return y;
+  });
+  assert.ok(r[1] < r[0], "the page closed up");
+  assert.equal(r[2], r[0]);
+  await page.close();
+});
