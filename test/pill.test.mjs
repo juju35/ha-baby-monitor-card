@@ -4,7 +4,7 @@
 // alone (always at 190 px). Nothing below the top of the banner's ground strip or out of the banner. The mini card's
 // expand / collapse button is a 24 px round button 5 px from the banner's top right corner.
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { after, test } from "node:test";
 
 let harness;
@@ -157,4 +157,82 @@ test("status pill: a title cut by less than a pixel sends it under the subtitle"
   }
   await page.close();
   assert.deepEqual(failures, []);
+});
+
+test("with the classic header, a page scrolled to its end stays there when the card is drawn", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await harness.openServedPage(browser, { theme: "light", width: 460, script: mock.pageScript("calm") });
+  await page.setViewportSize({ width: 500, height: 400 });
+  for (const tag of ["baby-monitor-card", "baby-monitor-mini-card"]) {
+    const { hass: data, config } = mock.setup({ scene: "calm", theme: "light", config: { animations: false } });
+    const out = await page.evaluate(
+      async ({ tag, data, config }) => {
+        const frames = async (n) => {
+          while (n--) await new Promise(requestAnimationFrame);
+        };
+        document.scrollingElement.style.overflowAnchor = "none";
+        const root = document.getElementById("root");
+        const above = document.createElement("div");
+        above.style.height = "900px";
+        const hass = { ...data, callService: async () => {}, callWS: window.__ws };
+        // A title as long as the row puts the pill on a line of its own, which it leaves to be measured.
+        const moved = [];
+        for (const width of [300, 400]) {
+          for (const title of [14, 18, 20, 22, 24, 26, 28, 30, 34, 42].map((n) => "A title that is really longer than any card is wide".slice(0, n))) {
+            root.style.width = `${width}px`;
+            const el = document.createElement(tag);
+            el.setConfig({ type: `custom:${tag}`, ...config, illustration: false, title });
+            const update = (darkMode) => {
+              el.hass = { ...hass, themes: { darkMode } };
+            };
+            update(false);
+            root.replaceChildren(above, el);
+            await frames(4);
+            window.scrollTo(0, 1e6);
+            await frames(2);
+            const before = window.scrollY;
+            const look = (step) => window.scrollY < before && moved.push([step, width, title.length, before - window.scrollY]);
+            update(true);
+            look("drawn");
+            await frames(2);
+            el._fitPill();
+            look("measured");
+            if (el.style.minHeight) moved.push("height left");
+          }
+        }
+        return { moved, scrolled: window.scrollY > 0 };
+      },
+      { tag, data, config },
+    );
+    assert.deepEqual(out, { moved: [], scrolled: true }, tag);
+  }
+  await page.close();
+});
+
+test("a drawing in place keeps the nodes and the focus, and binds each listener once", { skip: !browser && "no Chromium or no build" }, async () => {
+  const source = readFileSync(new URL("../src/shared/in-place-redraw.js", import.meta.url), "utf8");
+  const code = source.match(/\/\/ ── In-place redraw ──[\s\S]*?rcMorphChildren\(el, next\.content\);\n\};/)[0].replace(/^export /gm, "");
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: `${code}\nwindow.rc = { rcMorph, rcOn };` });
+  const out = await page.evaluate(() => {
+    const { rcMorph, rcOn } = window.rc;
+    const card = document.body;
+    let taps = 0;
+    const draw = (rows) => {
+      rcMorph(card, rows.map(([id, text]) => `<button data-id="${id}">${text}</button>`).join(""));
+      for (const el of card.querySelectorAll("button:not([data-rc-own])")) rcOn(el, "click", () => (taps += 1));
+    };
+    draw([["a", 1], ["b", 2]]);
+    const b = card.querySelector('[data-id="b"]');
+    b.focus();
+    const own = document.createElement("button");
+    own.setAttribute("data-rc-own", "");
+    card.append(own);
+    draw([["a", 1], ["b", 3]]);
+    draw([["c", 0], ["a", 1], ["b", 4]]);
+    const focused = document.activeElement === b;
+    b.click();
+    return { taps, focused, kept: b.isConnected, own: own.isConnected, text: [...card.children].map((el) => el.textContent).join() };
+  });
+  assert.deepEqual(out, { taps: 1, focused: true, kept: true, own: true, text: "0,1,4," });
+  await page.close();
 });

@@ -904,7 +904,19 @@ class BabyMonitorCard extends RcCard {
     return `<div class="ground rib" aria-hidden="true">${ribbon.map((v) => `<span style="background:${BM_RIBBON[v]}"></span>`).join("")}</div>`;
   }
 
+  // A pill on a line of its own leaves it for a moment to be measured: the card keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
   _fitPill() {
+    const { style } = this;
+    const own = style?.minHeight;
+    if (style) style.minHeight = `${Math.max(this._fitHeight || 0, parseFloat(own) || 0)}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = own;
+    this._fitHeight = this.offsetHeight;
+  }
+
+  _measurePill() {
     for (const row of this.shadowRoot?.querySelectorAll?.(".trow") || []) {
       const banner = row.closest(".banner");
       bmPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
@@ -1110,10 +1122,10 @@ class BabyMonitorCard extends RcCard {
         busy: () => !!this._held || !!this._sirenAsk,
       });
       this._idle.wake();
-      vid.addEventListener("click", (ev) => this._onVideoClick(ev));
-      vid.addEventListener("pointerdown", (ev) => this._onPtzDown(ev));
-      vid.addEventListener("keydown", (ev) => this._onVideoKey(ev));
-      vid.addEventListener("change", (ev) => this._onPreset(ev));
+      rcOn(vid, "click", (ev) => this._onVideoClick(ev));
+      rcOn(vid, "pointerdown", (ev) => this._onPtzDown(ev));
+      rcOn(vid, "keydown", (ev) => this._onVideoKey(ev));
+      rcOn(vid, "change", (ev) => this._onPreset(ev));
     }
     const k = this._skel;
     // Pseudo fullscreen: the card's containment (container queries) and clipping would keep the fixed video inside it.
@@ -1125,7 +1137,7 @@ class BabyMonitorCard extends RcCard {
     ].filter(([el, html]) => el._html !== html);
     for (const [el, html] of parts) {
       el._html = html;
-      el.innerHTML = html;
+      rcMorph(el, html);
     }
     const shown = this._videoShown(m);
     k.vid.hidden = !shown;
@@ -1133,12 +1145,12 @@ class BabyMonitorCard extends RcCard {
     this._topLayer(k.vid, this._pseudo);
     // The stream first: the label over it says whether this very player shows it
     this._syncStream(m);
-    k.vctl.innerHTML = shown ? this._videoControls(m) : "";
+    rcMorph(k.vctl, shown ? this._videoControls(m) : "");
     if (this._config.navigation_path && parts.some(([el]) => el === k.top)) {
       const h = k.top.querySelector(".head");
       if (h) rcBindNav(h, this._config.navigation_path);
       // The privacy switch sits in the header without the illustration: a tap on it toggles, it does not navigate.
-      h?.querySelector(".ptg")?.addEventListener("click", (ev) => ev.stopPropagation());
+      rcOn(h?.querySelector(".ptg"), "click", (ev) => ev.stopPropagation());
     }
     for (const [el] of parts) this._bindAfter(el);
     this._syncRecs(m);
@@ -1168,7 +1180,7 @@ class BabyMonitorCard extends RcCard {
     if (!head) {
       box.innerHTML = '<button class="fh"></button>';
       head = box.querySelector(".fh");
-      head.addEventListener("click", () => {
+      rcOn(head, "click", () => {
         this._recOpen = !this._recOpen;
         this._syncRecs(this._items);
       });
@@ -1181,7 +1193,7 @@ class BabyMonitorCard extends RcCard {
     if (!open) return;
     if (!this._recs) {
       this._recs = document.createElement("bm-recordings");
-      this._recs.addEventListener("bm-recordings-live", () => {
+      rcOn(this._recs, "bm-recordings-live", () => {
         this._recOpen = false;
         this._syncRecs(this._items);
         this._skel?.vid.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
@@ -1413,7 +1425,7 @@ class BabyMonitorCard extends RcCard {
     if (!this._before) return;
     const pip = globalThis.document?.pictureInPictureElement;
     if (!now && pip && bmFindMedia(this._skel?.vs, "video") === pip) {
-      pip.addEventListener("leavepictureinpicture", () => this._full || this._fullQuality(false), { once: true });
+      rcOn(pip, "leavepictureinpicture", () => this._full || this._fullQuality(false), { once: true });
       return;
     }
     const before = this._before;
@@ -1772,21 +1784,21 @@ class BabyMonitorCard extends RcCard {
         // Tap: toggle; hold: the entity's details (the night light's brightness).
         this._bindPress(b, { onTap: () => this._act(k), onHold: () => rcMoreInfo(this, this._items.roles[role]) });
       } else {
-        b.addEventListener("click", (ev) => {
+        rcOn(b, "click", (ev) => {
           ev.stopPropagation();
           this._act(k);
         });
       }
     }
-    for (const b of root.querySelectorAll(".btile[data-id], .ln[data-id], .det[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll(".btile[data-id], .ln[data-id], .det[data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
     // The header's HD / SD switch (under the title): a tap picks the option (not the header's navigation), the arrow keys the other one
     for (const seg of root.querySelectorAll(".head .srow > .seg") || []) {
-      seg.addEventListener("click", (ev) => {
+      rcOn(seg, "click", (ev) => {
         ev.stopPropagation();
         const q = ev.target.closest?.("[data-quality]")?.dataset.quality;
         if (q && this._items) this._setQuality(this._items, q);
       });
-      seg.addEventListener("keydown", (ev) => {
+      rcOn(seg, "keydown", (ev) => {
         ev.stopPropagation();
         this._qualityKey(ev);
       });
@@ -2247,24 +2259,27 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     // Privacy in the header, as ha-camera-card's; `illustration: false`: the full card's plain header.
     const subHtml = sub ? `<div class="subt">${rcEsc(sub)}</div>` : "";
     const banner = c.illustration !== false ? this._banner(m, subHtml, this._ground(m.ribbon), this._privacyToggle(m)) : this._plainHead(m, subHtml);
-    const html = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-      <ha-card class="lvl-${BM_LEVEL[m.status]} st-${m.status} bn${dark ? " dk" : ""}">${banner}${this._miniBody(m)}</ha-card>`;
+    const cls = `lvl-${BM_LEVEL[m.status]} st-${m.status} bn${dark ? " dk" : ""}`;
+    const inside = `${banner}${this._miniBody(m)}`;
     // The same content again (a sensor's last decimals): left as it is, with its listeners.
+    const html = `${cls}\n${inside}`;
     if (html === this._miniHtml) return this._popSync();
     this._miniHtml = html;
-    // The live player stays where it is (its stream goes on): only the card under it is drawn again
-    if (this._pop?.el.isConnected) {
-      const t = document.createElement("template");
-      t.innerHTML = html;
-      for (const n of [...this.shadowRoot.childNodes]) if (n !== this._pop.el) n.remove();
-      this.shadowRoot.prepend(t.content);
-    } else this.shadowRoot.innerHTML = html;
+    // The same <ha-card> from one draw to the next: a new one stays empty until its own first render, a moment later,
+    // and the status pill would be measured without it. The live player beside it stays too (its stream goes on).
+    const card = this.shadowRoot.querySelector("ha-card");
+    if (card) {
+      card.className = cls;
+      rcMorph(card, inside);
+    } else this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style><ha-card class="${cls}">${inside}</ha-card>`;
     const root = this.shadowRoot;
     if (c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
     this._still = root.querySelector(".mvid img");
     this._bindAfter(root);
     // A tap on the picture: fullscreen, as on the full card (Live opens the live player)
-    root.querySelector(".mvid img")?.addEventListener("click", () => this._fullFromFolded());
+    rcOn(root.querySelector(".mvid img"), "click", () => this._fullFromFolded());
+    // The zoom button first: it takes its room on the title's line, where the pill is measured.
+    this._addZoom?.();
     this._fitPill();
     this._popSync();
   }
@@ -2411,9 +2426,9 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
       `<div class="ptools">${btn("sound", "mdi:volume-off", this._t("sound_on"))}` +
       `${document.fullscreenEnabled ? btn("full", "mdi:fullscreen", this._t("fullscreen")) : ""}` +
       `${btn("details", "mdi:information-outline", this._t("details"))}</div></div>`;
-    el.addEventListener("click", (ev) => this._popClick(ev));
+    rcOn(el, "click", (ev) => this._popClick(ev));
     // The player's first frame (a load event coming up from it; not the blurred picture behind it)
-    el.addEventListener("load", (ev) => ev.target !== el.querySelector(".ppost") && this._popLive(), true);
+    rcOn(el, "load", (ev) => ev.target !== el.querySelector(".ppost") && this._popLive(), true);
     this.shadowRoot.appendChild(el);
     this._pop = { el, entity: cam.entity_id, player: null, state: "", since: 0, muted: true, wait: null, tick: null, look: null, resize: null };
     this.setAttribute("playing", "");
