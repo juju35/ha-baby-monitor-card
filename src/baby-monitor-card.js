@@ -803,10 +803,14 @@ class BabyMonitorCard extends RcCard {
     }
   }
 
+  _swapsLenses() {
+    return true;
+  }
+
   _collect() {
     const hass = this._hass;
     const c = this._config;
-    const roles = bmLensRoles(hass, c, bmRoles(hass, c));
+    const roles = bmLensRoles(hass, c, bmRoles(hass, c), this._swapsLenses());
     this._roles = roles;
     const s = (role) => (roles[role] ? hass.states[roles[role]] : undefined);
     const status = bmStatus(hass, roles, c);
@@ -2551,6 +2555,10 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
   getCardSize() {
     if (this._zoomed) return super.getCardSize();
     return this._items?.s?.("camera") && this._config?.show_video !== false ? 6 : 4;
+  }
+
+  _swapsLenses() {
+    return !!this._zoomed;
   }
 
   // The compact view: the banner, then the camera's picture edge to edge (refreshed every 10 s, no live session

@@ -171,7 +171,8 @@ export const bmRoles = (hass, config) => {
 // The roles of a dual lens camera with one lens large: `camera` that one, `small_lens` the other, `first_lens` the one
 // they are kept by. `second_lens` in the config: the other lens (a camera entity), or false for none; found by itself
 // otherwise. The arrows, the zoom and the positions are the large lens' own, when each has its own.
-export const bmLensRoles = (hass, config, roles) => {
+// `swaps`: false where no button swaps them (the compact view), always the first lens there.
+export const bmLensRoles = (hass, config, roles, swaps = true) => {
   const asked = config.second_lens;
   if (!roles.camera || asked === false || asked === "none") return roles;
   const set = config.entities ?? {};
@@ -180,7 +181,7 @@ export const bmLensRoles = (hass, config, roles) => {
   // Found: the first lens (the wide one) is the large one, unless the camera was set by hand
   if (!asked && !set.camera && bmLensOf(hass, pair[1]).n < bmLensOf(hass, pair[0]).n) pair.reverse();
   const [first] = pair;
-  if (bmLensView(first).swap) pair.reverse();
+  if (swaps && bmLensView(first).swap) pair.reverse();
   const [camera, small_lens] = pair;
   const out = { ...roles, camera, small_lens, first_lens: first };
   const reg = hass.entities ?? {};

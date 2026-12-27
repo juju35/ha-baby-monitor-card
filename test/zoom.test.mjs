@@ -401,6 +401,15 @@ test("dual lens camera: the telephoto lens a still picture over the wide one, sw
   await page.locator(".lpill").click();
   await page.waitForTimeout(100);
   assert.equal((await look()).large, "camera.nursery_telephoto");
+  // The compact card has no button for it: the first lens there, whatever the choice kept
+  const compact = await page.evaluate(() => {
+    const mini = document.createElement("baby-monitor-mini-card");
+    mini.setConfig({ ...el._config, type: "custom:baby-monitor-mini-card" });
+    mini.hass = el._hass;
+    el.after(mini);
+    return [mini._items.roles.camera, el._items.roles.camera];
+  });
+  assert.deepEqual(compact, ["camera.nursery", "camera.nursery_telephoto"]);
   await page.close();
   page = await mountLenses("baby-monitor-card", { second_lens: false });
   assert.equal(await page.evaluate(() => !!$(".lens2")), false);
