@@ -1407,6 +1407,8 @@ class BabyMonitorCard extends RcCard {
   _onLensInput(ev) {
     const input = ev.composedPath().find((n) => n.dataset?.lens);
     if (!input) return false;
+    // The value asked for before the drag, not reported yet
+    if (ev.type === "input" && !this._lensDrag) this._lensBefore = this._lensWant;
     this._lensDrag = ev.type === "input";
     if (this._lensDrag) {
       clearTimeout(this._lensTimer);
@@ -1420,9 +1422,19 @@ class BabyMonitorCard extends RcCard {
         setTimeout(() => {
           if (!this._lensDrag) return;
           this._lensDrag = false;
-          this._lensWant = null;
-          this._sig = null;
-          this._render();
+          const redraw = () => {
+            this._sig = null;
+            this._render();
+          };
+          const before = this._lensBefore ?? null;
+          this._lensWant = before;
+          if (before != null)
+            this._lensTimer = setTimeout(() => {
+              if (this._lensWant !== before) return;
+              this._lensWant = null;
+              redraw();
+            }, BM_LENS_WAIT_MS);
+          redraw();
         });
       };
       for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, release, { signal: this._lensAbort.signal, capture: true });
@@ -1608,7 +1620,6 @@ class BabyMonitorCard extends RcCard {
       return `<div class="vph"><ha-icon icon="${privacy ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(privacy ? "privacy_on" : this._offWord(m)))}</span>
         ${privacy && m.roles.privacy ? `<button class="gl show" data-v="unprivacy">${rcEsc(this._t("show_camera"))}</button>` : ""}</div>`;
     }
-    const left = `<div class="vtl">${mode === "live" ? this._liveLabel(m) : ""}${this._full && !this._bare.has("quality") ? this._qualitySeg(m) : ""}</div>`;
     const bare = this._bare;
     const right = [
       mode === "live" && !bare.has("sound") ? btn("sound", this._muted !== false ? "mdi:volume-off" : "mdi:volume-high", this._t(this._muted !== false ? "sound_on" : "sound_off")) : "",
@@ -1621,6 +1632,8 @@ class BabyMonitorCard extends RcCard {
     const lens = this._lens(m);
     const open = this._ptzOpen || this._full;
     const padOpen = ptz && open;
+    // Classes rather than :has(): WebKit does not always follow it when the bar comes and goes
+    const left = `<div class="vtl${lens && open && !this._full ? " up" : ""}">${mode === "live" ? this._liveLabel(m) : ""}${this._full && !this._bare.has("quality") ? this._qualitySeg(m) : ""}</div>`;
     const stop = m.roles.ptz_stop;
     const pad = padOpen
       ? `<div class="pad" role="group" aria-label="${rcEsc(this._t("ptz"))}">${BM_PTZ_DIRS.map((d) => {
@@ -2074,14 +2087,17 @@ class BabyMonitorCard extends RcCard {
     .pa.dis { opacity: .35; cursor: default; }
     .p-up { top: 2px; left: calc(50% - 18px); } .p-down { bottom: 2px; left: calc(50% - 18px); }
     .p-left { left: 2px; top: calc(50% - 18px); } .p-right { right: 2px; top: calc(50% - 18px); }
-    .presetsel { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 140px); height: 30px; padding: 0 10px; border-radius: 15px;
-                 border: 1px solid rgba(255,255,255,.3); color: #fff; background: rgba(20,20,30,.5); font: inherit; font-size: 12px; }
+    /* Its own look and chevron: WebKit may paint its native light control under the white text */
+    .presetsel { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 140px); height: 30px; padding: 0 28px 0 12px; border-radius: 15px;
+                 -webkit-appearance: none; appearance: none; text-overflow: ellipsis;
+                 border: 1px solid rgba(255,255,255,.3); color: #fff; font: inherit; font-size: 12px;
+                 background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 10 6%22%3E%3Cpath d=%22M1 1l4 4 4-4%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%221.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") no-repeat right 11px center / 10px 6px rgba(20,20,30,.5); }
     .presetsel option { color: #000; }
     /* Optical zoom: a bar at the bottom, the label above it; bottom centre in fullscreen, above the pad on a phone */
     .lens { position: absolute; left: 8px; bottom: 8px; width: min(220px, calc(100% - 62px)); height: 30px; box-sizing: border-box; display: flex; align-items: center;
             border-radius: 999px; color: #fff; background: rgba(20,20,30,.38); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); backdrop-filter: blur(4px); }
     .lens:not(:has(input)) { width: auto; }
-    .vid:not(.full) .vctl:has(.lens) .vtl { bottom: 46px; }
+    .vtl.up { bottom: 46px; }
     .lz { all: unset; flex: none; width: 34px; height: 100%; display: grid; place-items: center; border-radius: 999px; color: #fff; cursor: pointer;
           touch-action: none; user-select: none; -webkit-user-select: none; }
     .lz ha-icon { --mdc-icon-size: 18px; }
@@ -2093,7 +2109,7 @@ class BabyMonitorCard extends RcCard {
     .lens input::-moz-range-track { height: 2px; border-radius: 2px; background: linear-gradient(to right, #fff var(--v, 0%), rgba(255,255,255,.35) var(--v, 0%)); }
     .lens input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -5px; border: 0; border-radius: 50%; background: #fff; }
     .lens input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
-    @media (pointer: coarse) { .lens { height: 36px; } .vid:not(.full) .vctl:has(.lens) .vtl { bottom: 52px; } }
+    @media (pointer: coarse) { .lens { height: 36px; } .vtl.up { bottom: 52px; } }
     .vid.full .lens { left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); height: 40px; transform: translateX(-50%); }
     .vid.full .lens:has(input) { width: 240px; }
     .vid.full .lz { width: 44px; }
@@ -2101,7 +2117,7 @@ class BabyMonitorCard extends RcCard {
       .vid.full .lens { left: auto; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px); transform: none; }
       .vid.full .lens:has(input) { width: 200px; }
       .vid.full .pad + .lens { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 132px + 12px); }
-      .vid.full .vctl:has(.lens) .vfb.op { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 132px + 64px); }
+      .vid.full .lens ~ .vfb.op { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 132px + 64px); }
     }
     .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
     .btile { all: unset; position: relative; box-sizing: border-box; min-width: 0; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center;

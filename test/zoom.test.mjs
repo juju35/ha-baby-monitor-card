@@ -280,6 +280,13 @@ test("optical zoom: its bar with the pad, a slider when the camera tells its zoo
       input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
       at("25");
       out.reported = [input.value];
+      // Let go where it started while a value is still awaited: that value holds
+      await press($('.lz[data-dir="out"]'));
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      window.dispatchEvent(new PointerEvent("pointerup"));
+      await new Promise((done) => setTimeout(done, 450));
+      out.held.push(input.value);
+      at("22");
       at("3");
       out.reported.push(input.value);
       // Dragged and let go where it started: no change event, the slider follows the camera again
@@ -307,7 +314,7 @@ test("optical zoom: its bar with the pad, a slider when the camera tells its zoo
   assert.equal(r.off, 0);
   assert.deepEqual(r.range, ["0", "30", "10"]);
   assert.equal(r.asked, "16");
-  assert.deepEqual(r.held, [true, "25"]);
+  assert.deepEqual(r.held, [true, "25", "22"]);
   assert.deepEqual(r.reported, ["25", "3", "7"]);
   assert.equal(r.open, true);
   assert.equal(r.slider, false);
@@ -316,6 +323,7 @@ test("optical zoom: its bar with the pad, a slider when the camera tells its zoo
     ["button", "press", "button.nursery_move_left"],
     ["number", "set_value", "number.nursery_zoom", 16],
     ["number", "set_value", "number.nursery_zoom", 25],
+    ["number", "set_value", "number.nursery_zoom", 22],
     ["button", "press", "button.nursery_ptz_zoom_in"],
     ["button", "press", "button.nursery_ptz_stop"],
   ]);
