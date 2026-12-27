@@ -11,6 +11,7 @@
 - **Pan and tilt**: an arrow whose button was never pressed before can be pressed. It was greyed out until pressed elsewhere in Home Assistant.
 - **Preset positions**: the list keeps its dark look in Safari and other WebKit browsers, whatever the system draws.
 - An arrow pressed with Enter or Space stops the camera after its step, on cameras that move until told to stop (Reolink).
+- Near the end of a page, leaving fullscreen no longer scrolls the page up: a camera and the recordings.
 
 ## 1.12.4 - 2026-12-27
 

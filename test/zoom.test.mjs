@@ -465,3 +465,60 @@ test("hold to talk: on the video, in fullscreen and in the mini card's live play
   assert.deepEqual(page.errors, []);
   await page.close();
 });
+
+test("mini card: folded then opened again, the second lens is over the new video", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await mountLenses("baby-monitor-mini-card");
+  const zoom = () =>
+    page.evaluate(async () => {
+      $(".zoom").click();
+      await later(60);
+      return $(".vid .inset")?.offsetWidth > 0;
+    });
+  assert.deepEqual([await zoom(), await zoom(), await zoom()], [true, false, true]);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test("the lenses are read once per registry; drawn again, the second one's words are not written again", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await mountLenses("baby-monitor-card");
+  const r = await page.evaluate(async () => {
+    let reads = 0;
+    const { hass } = { hass: el._hass };
+    const entities = new Proxy({ ...hass.entities }, { ownKeys: (t) => (reads++, Reflect.ownKeys(t)) });
+    el.hass = { ...hass, entities };
+    const first = reads;
+    for (let i = 0; i < 10; i++) el.hass = { ...hass, entities, states: { ...hass.states } };
+    const again = (reads - first) / 10;
+    let writes = 0;
+    new MutationObserver((l) => (writes += l.length)).observe($(".lens2"), { subtree: true, childList: true, characterData: true, attributeFilter: ["title"] });
+    for (let i = 0; i < 3; i++) {
+      el._sig = null;
+      el._render();
+    }
+    await later();
+    return { again, writes };
+  });
+  assert.ok(r.again <= 1, `the whole registry read ${r.again} times per state`);
+  assert.equal(r.writes, 0);
+  await page.close();
+});
+
+test("out of fullscreen, the page is where it was", { skip: !browser && "no Chromium or no build" }, async () => {
+  const page = await mountLenses("baby-monitor-card");
+  const r = await page.evaluate(async () => {
+    // Safari puts nothing back by itself
+    document.scrollingElement.style.overflowAnchor = "none";
+    document.body.insertAdjacentHTML("afterbegin", '<div style="height:2000px"></div>');
+    scrollTo(0, 1e6);
+    const y = [scrollY];
+    for (const on of [true, false]) {
+      await el._toggleFull(on);
+      await later(60);
+      y.push(scrollY);
+    }
+    return y;
+  });
+  assert.ok(r[1] < r[0], "the page closed up");
+  assert.equal(r[2], r[0]);
+  await page.close();
+});

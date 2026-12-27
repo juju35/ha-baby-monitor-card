@@ -1135,6 +1135,8 @@ class BabyMonitorCard extends RcCard {
       const q = (sel) => root.querySelector(sel);
       this._skel = { card: q("ha-card"), top: q(".top"), vid: q(".vid"), vs: q(".vs"), vctl: q(".vctl"), rest: q(".rest"), recs: q(".recs") };
       this._recs = null;
+      this._lens2?.stop();
+      this._lens2 = null; // it was over the video of before
       this._streamKey = null;
       const vid = this._skel.vid;
       const badge = q(".unzoom");
@@ -1929,6 +1931,7 @@ class BabyMonitorCard extends RcCard {
     if (this._pic?.k > 1) this._pic.reset();
     const vid = this._skel?.vid;
     if (on) {
+      this._back = bmKeepScroll(vid);
       this._full = true;
       this._pseudo = !(vid?.requestFullscreen && document.fullscreenEnabled);
       if (!this._pseudo) {
@@ -1958,6 +1961,7 @@ class BabyMonitorCard extends RcCard {
     this._idle?.wake();
     this._sig = null;
     this._render();
+    if (!this._full) this._back?.();
   }
 
   // In a dashboard, an ancestor of the card (a section, a theme's transform, filter or backdrop-filter, containment)

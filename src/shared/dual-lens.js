@@ -12,8 +12,26 @@ export const bmDeviceFamily = (hass, device) => {
   return [device, ...children, ...(parent ? [parent] : [])];
 };
 
+// The cameras of the registry and what is known of their lenses, read once until the registry changes: asked at every
+// state of the home
+const bmLensIndex = new WeakMap();
+const bmLenses = (hass) => {
+  let index = bmLensIndex.get(hass.entities);
+  if (!index || index.devices !== hass.devices) {
+    index = { devices: hass.devices, cameras: Object.values(hass.entities).filter((e) => e.entity_id.startsWith("camera.") && !e.hidden), lens: new Map() };
+    bmLensIndex.set(hass.entities, index);
+  }
+  return index;
+};
+
 // Which lens a camera entity is: { group: the camera's device, n, kind: wide | tele | null, name }, null for an ordinary one
 export const bmLensOf = (hass, id) => {
+  if (!hass?.entities) return null;
+  const { lens } = bmLenses(hass);
+  if (!lens.has(id)) lens.set(id, bmReadLens(hass, id));
+  return lens.get(id);
+};
+const bmReadLens = (hass, id) => {
   const entry = hass?.entities?.[id];
   const device = entry?.device_id;
   if (!device || !id.startsWith("camera.")) return null;
@@ -33,7 +51,7 @@ export const bmLensOf = (hass, id) => {
   if (!["reolink", "tapo_cameras"].includes(entry.platform)) return null;
   const tele = (e) => /^(telephoto|autotrack)(_|$)/.test(hass.entities[e]?.translation_key ?? "");
   if (tele(id)) return { group: device, n: 1, kind: "tele", name: "" };
-  const beside = Object.values(hass.entities).some((e) => e.device_id === device && e.entity_id.startsWith("camera.") && tele(e.entity_id));
+  const beside = bmLenses(hass).cameras.some((e) => e.device_id === device && tele(e.entity_id));
   return beside ? { group: device, n: 0, kind: "wide", name: "" } : null;
 };
 
@@ -42,8 +60,8 @@ export const bmOtherLens = (hass, id) => {
   const lens = bmLensOf(hass, id);
   if (!lens) return null;
   const stream = (e) => /_(clear|balanced|fluent)(_|$)/.exec(e)?.[1];
-  const others = Object.values(hass.entities)
-    .filter((e) => !e.hidden && !e.entity_id.includes("snapshot") && hass.states[e.entity_id])
+  const others = bmLenses(hass)
+    .cameras.filter((e) => !e.entity_id.includes("snapshot") && hass.states[e.entity_id])
     .map((e) => ({ id: e.entity_id, lens: bmLensOf(hass, e.entity_id) }))
     .filter((e) => e.lens?.group === lens.group && e.lens.n !== lens.n);
   const n = Math.min(...others.map((e) => e.lens.n));
@@ -108,11 +126,15 @@ export class BmLensInset {
     this.el.hidden = !name;
     if (!name) return;
     this.el.classList.toggle("folded", !!folded);
+    const words = ["lens_swap", "lens_fold", "lens_open"].map((key) => say(key, { l: name }));
+    // Drawn again with the same words: nothing is written
+    if (this._said === words.join("|")) return;
+    this._said = words.join("|");
     this.el.querySelector(".lname").textContent = name;
     this.el.querySelector(".lpill > span").textContent = name;
-    for (const [cls, key] of [["inset", "lens_swap"], ["lfold", "lens_fold"], ["lpill", "lens_open"]]) {
+    for (const [i, cls] of ["inset", "lfold", "lpill"].entries()) {
       const b = this.el.querySelector(`.${cls}`);
-      b.title = say(key, { l: name });
+      b.title = words[i];
       b.setAttribute("aria-label", b.title);
     }
   }
