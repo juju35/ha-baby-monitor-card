@@ -31,6 +31,8 @@ const BM_PTZ_HOLD_MS = 500;
 const BM_PTZ_REPEAT_MS = 350;
 // Optical zoom: how long the level asked for shows before the camera reports it.
 const BM_LENS_WAIT_MS = 8000;
+// …and how long a new reading of it, asked for then, may take to come in.
+const BM_LENS_READ_MS = 1000;
 // − and + on a number: sent once they rest this long, longer than BM_PTZ_REPEAT_MS so that a button held sends its end
 // alone (Reolink takes 3 seconds and more over each value).
 const BM_LENS_SEND_MS = 400;
@@ -1384,8 +1386,16 @@ class BabyMonitorCard extends RcCard {
     this._lensWant = value;
     clearTimeout(this._lensTimer);
     clearTimeout(this._lensSend);
+    // Still not there: a slow lens was read on its way, and its integration may not look again before a minute. Asked for
+    // once, then shown as it is.
+    const ask = () => {
+      if (this._lensWant !== value) return;
+      rcCall(this._hass, "homeassistant", "update_entity", { entity_id: entity }).then(() => {
+        if (this._lensWant === value) this._lensTimer = setTimeout(drop, BM_LENS_READ_MS);
+      });
+    };
     const send = () => {
-      this._lensTimer = setTimeout(drop, BM_LENS_WAIT_MS);
+      this._lensTimer = setTimeout(ask, BM_LENS_WAIT_MS);
       rcCall(this._hass, entity.split(".")[0], "set_value", { entity_id: entity, value });
     };
     if (rest) this._lensSend = setTimeout(send, rest);
