@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.4 - 2026-12-27
+
+### Fixes
+- With the classic header (`illustration: false`), a page scrolled to its end no longer moves up when the card is drawn again.
+- On the mini card, the status pill keeps its place when the card is drawn again.
+
 ## 1.12.3 - 2026-12-27
 
 ### Performance

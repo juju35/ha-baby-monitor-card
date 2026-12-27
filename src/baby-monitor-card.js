@@ -904,7 +904,19 @@ class BabyMonitorCard extends RcCard {
     return `<div class="ground rib" aria-hidden="true">${ribbon.map((v) => `<span style="background:${BM_RIBBON[v]}"></span>`).join("")}</div>`;
   }
 
+  // A pill on a line of its own leaves it for a moment to be measured: the card keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
   _fitPill() {
+    const { style } = this;
+    const own = style?.minHeight;
+    if (style) style.minHeight = `${Math.max(this._fitHeight || 0, parseFloat(own) || 0)}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = own;
+    this._fitHeight = this.offsetHeight;
+  }
+
+  _measurePill() {
     for (const row of this.shadowRoot?.querySelectorAll?.(".trow") || []) {
       const banner = row.closest(".banner");
       bmPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
@@ -2247,24 +2259,27 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     // Privacy in the header, as ha-camera-card's; `illustration: false`: the full card's plain header.
     const subHtml = sub ? `<div class="subt">${rcEsc(sub)}</div>` : "";
     const banner = c.illustration !== false ? this._banner(m, subHtml, this._ground(m.ribbon), this._privacyToggle(m)) : this._plainHead(m, subHtml);
-    const html = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-      <ha-card class="lvl-${BM_LEVEL[m.status]} st-${m.status} bn${dark ? " dk" : ""}">${banner}${this._miniBody(m)}</ha-card>`;
+    const cls = `lvl-${BM_LEVEL[m.status]} st-${m.status} bn${dark ? " dk" : ""}`;
+    const inside = `${banner}${this._miniBody(m)}`;
     // The same content again (a sensor's last decimals): left as it is, with its listeners.
+    const html = `${cls}\n${inside}`;
     if (html === this._miniHtml) return this._popSync();
     this._miniHtml = html;
-    // The live player stays where it is (its stream goes on): only the card under it is drawn again
-    if (this._pop?.el.isConnected) {
-      const t = document.createElement("template");
-      t.innerHTML = html;
-      for (const n of [...this.shadowRoot.childNodes]) if (n !== this._pop.el) n.remove();
-      this.shadowRoot.prepend(t.content);
-    } else this.shadowRoot.innerHTML = html;
+    // The same <ha-card> from one draw to the next: a new one stays empty until its own first render, a moment later,
+    // and the status pill would be measured without it. The live player beside it stays too (its stream goes on).
+    const card = this.shadowRoot.querySelector("ha-card");
+    if (card) {
+      card.className = cls;
+      card.innerHTML = inside;
+    } else this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style><ha-card class="${cls}">${inside}</ha-card>`;
     const root = this.shadowRoot;
     if (c.navigation_path) rcBindNav(root.querySelector(".head"), c.navigation_path);
     this._still = root.querySelector(".mvid img");
     this._bindAfter(root);
     // A tap on the picture: fullscreen, as on the full card (Live opens the live player)
     root.querySelector(".mvid img")?.addEventListener("click", () => this._fullFromFolded());
+    // The zoom button first: it takes its room on the title's line, where the pill is measured.
+    this._addZoom?.();
     this._fitPill();
     this._popSync();
   }

@@ -16,7 +16,7 @@ const make = async (tag, config, hass = makeHass()) => {
   const card = new cards[tag]();
   card.attachShadow();
   const nodes = {};
-  card.shadowRoot.querySelector = (s) => (nodes[s] ||= fakeNode());
+  card.shadowRoot.querySelector = (s) => (s === "ha-card" && tag.includes("mini") && !card._zoomed ? null : (nodes[s] ||= fakeNode()));
   card.setConfig({ type: `custom:${tag}`, ...config });
   card.hass = hass;
   await settle();
