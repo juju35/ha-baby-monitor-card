@@ -47,6 +47,9 @@ const bmReadLens = (hass, id) => {
   }
   const own = /_lens_(\d+)(_|$)/.exec(id);
   if (own) return { group: device, n: Number(own[1]), kind: null, name: "" };
+  // Named in the user's language, the key alone tells it (Reolink: main_lens_1)
+  const keyed = /_lens_(\d+)(_|$)/.exec(entry.translation_key ?? "");
+  if (keyed) return { group: device, n: Number(keyed[1]), kind: null, name: "" };
   // A telephoto camera beside the camera's own: Tapo Cameras (telephoto), Reolink's streams (telephoto_*, autotrack_* before)
   if (!["reolink", "tapo_cameras"].includes(entry.platform)) return null;
   const tele = (e) => /^(telephoto|autotrack)(_|$)/.test(hass.entities[e]?.translation_key ?? "");
@@ -59,9 +62,13 @@ const bmReadLens = (hass, id) => {
 export const bmOtherLens = (hass, id) => {
   const lens = bmLensOf(hass, id);
   if (!lens) return null;
-  const stream = (e) => /_(clear|balanced|fluent)(_|$)/.exec(e)?.[1];
+  // Its stream, by its key (Reolink: main, ext, sub), else by its entity id
+  const stream = (e) => {
+    const key = /(?:^|_)(main|ext|sub)(?:_|$)/.exec(hass.entities[e]?.translation_key ?? "")?.[1];
+    return key ?? { clear: "main", balanced: "ext", fluent: "sub" }[/_(clear|balanced|fluent)(_|$)/.exec(e)?.[1]];
+  };
   const others = bmLenses(hass)
-    .cameras.filter((e) => !e.entity_id.includes("snapshot") && hass.states[e.entity_id])
+    .cameras.filter((e) => !/snapshot/.test(`${e.entity_id} ${e.translation_key ?? ""}`) && hass.states[e.entity_id])
     .map((e) => ({ id: e.entity_id, lens: bmLensOf(hass, e.entity_id) }))
     .filter((e) => e.lens?.group === lens.group && e.lens.n !== lens.n);
   const n = Math.min(...others.map((e) => e.lens.n));

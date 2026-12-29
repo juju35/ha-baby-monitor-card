@@ -986,11 +986,18 @@ class BabyMonitorCard extends RcCard {
     </button>`;
   }
 
+  // What listens (crying, sound) does not answer: nobody knows whether the baby is quiet. Unknown is another thing: a
+  // detection that never went off yet
+  _deaf(m) {
+    return ["cry", "sound"].every((role) => (m.s(role)?.state ?? "unavailable") === "unavailable");
+  }
+
   _tileGrid(m) {
     const c = this._config;
     const out = [this._climateTile(m, "temperature", "mdi:thermometer", "amber", [18, 22]), this._climateTile(m, "humidity", "mdi:water-percent", "blue", [40, 60])];
     const sound = m.s("sound");
-    if (m.roles.cry || sound) {
+    if ((m.roles.cry || sound) && this._deaf(m)) out.push(this._tile(m, m.roles.cry ? "cry" : "sound", "mdi:volume-off", "gray", this._t("unavailable"), "idle"));
+    else if (m.roles.cry || sound) {
       const cry = bmIsOn(m.s("cry"));
       const loud = bmLoud(sound, c);
       const n = sound && bmNum(sound);
@@ -2061,7 +2068,7 @@ class BabyMonitorCard extends RcCard {
   static styles = `${SCENE_STYLES}
     ha-card { --c: var(--rc-ok); }
     ha-card.lvl-ok { --c: #1d9e75; } ha-card.lvl-warn { --c: #ba7517; } ha-card.lvl-alert { --c: var(--rc-alert); } ha-card.lvl-off { --c: #888780; }
-    .t-amber { --t: #ba7517; } .t-blue { --t: #378add; } .t-teal { --t: #1d9e75; } .t-red { --t: #e24b4a; } .t-pink { --t: #d4537e; } .t-purple { --t: #7f77dd; }
+    .t-amber { --t: #ba7517; } .t-blue { --t: #378add; } .t-teal { --t: #1d9e75; } .t-red { --t: #e24b4a; } .t-pink { --t: #d4537e; } .t-purple { --t: #7f77dd; } .t-gray { --t: #888780; }
     .v-ok { --v: #639922; } .v-warn { --v: #ba7517; } .v-alert { --v: #e24b4a; } .v-idle { --v: #888780; }
     .tt { flex: 1 1 0; min-width: 5ch; display: flex; flex-direction: column; }
     .tt .title { flex: none; }
@@ -2611,7 +2618,8 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
   // Cries: 2").
   _miniLines(m) {
     const lines = [];
-    if (m.roles.cry || m.roles.sound) {
+    if ((m.roles.cry || m.roles.sound) && this._deaf(m)) lines.push(["mdi:volume-off", "deaf", this._t("unavailable")]);
+    else if (m.roles.cry || m.roles.sound) {
       const crying = bmIsOn(m.s("cry"));
       const loud = bmLoud(m.s("sound"), this._config);
       const cry = m.s("cry");

@@ -7,8 +7,8 @@ import { bmDeviceFamily, bmLensOf, bmLensView, bmOtherLens } from "./dual-lens.j
 
 // Role → how to find it among the device's entities: domains, device classes, and a pattern on the name.
 const BM_RULES = {
-  // The wide lens of a dual lens camera first (its other one: dual-lens.js)
-  camera: { domains: ["camera"], prefer: /^(?!.*(telephoto|autotrack|_lens_[1-9]))/ },
+  // The wide lens of a dual lens camera first (its other one: dual-lens.js), a stream before the snapshots of Reolink
+  camera: { domains: ["camera"], prefer: /^(?!.*(telephoto|autotrack|snapshots|_lens_[1-9]))/ },
   cry: { domains: ["binary_sensor"], name: /cry|crying|pleur|weinen|llanto/ },
   face_cover: { domains: ["binary_sensor"], name: /face.?cover/ },
   leave: { domains: ["binary_sensor"], name: /baby.?leave|out.?of.?(crib|bed)/ },
@@ -208,7 +208,8 @@ export const bmNum = (state) => {
 export const bmStatus = (hass, roles, config = {}) => {
   const s = (role) => (roles[role] ? hass.states[roles[role]] : undefined);
   const main = s("camera") ?? s("cry") ?? s("sound") ?? s("temperature");
-  if (!main || bmGone(main)) return "offline";
+  // Made private, some cameras are unavailable on purpose (Reolink)
+  if (!main || bmGone(main)) return main && bmIsOn(s("privacy")) ? "privacy" : "offline";
   if (bmIsOn(s("face_cover"))) return "face";
   if (bmIsOn(s("leave"))) return "leave";
   if (bmIsOn(s("fence"))) return "fence";

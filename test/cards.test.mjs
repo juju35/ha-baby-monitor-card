@@ -569,3 +569,35 @@ test("recordings_admin_only: the recordings for an administrator, not for anothe
   const only = { recordings_admin_only: true };
   assert.deepEqual([await hidden(true, {}), await hidden(false, {}), await hidden(true, only), await hidden(false, only)], [false, false, false, true]);
 });
+
+test("a Reolink camera named in another language: lenses by translation key, privacy is not offline", () => {
+  const reg = { "camera.chambre_net": "main_lens_0", "camera.chambre_fluide": "sub_lens_0", "camera.chambre_fluide_2": "sub_lens_1", "camera.chambre_net_2": "main_lens_1", "camera.chambre_instantanes": "snapshots_main_lens_1", "switch.chambre_mode_prive": "privacy_mode", "switch.chambre_suivi": "auto_tracking", "binary_sensor.chambre_pleurs": "cry" };
+  const entities = Object.fromEntries(Object.entries(reg).map(([id, translation_key]) => [id, { entity_id: id, device_id: "d", platform: "reolink", translation_key }]));
+  const hass = { devices: { d: { name: "Chambre" } }, entities, states: Object.fromEntries(Object.keys(reg).map((id) => [id, st(id, id.startsWith("camera") ? "idle" : "off")])) };
+  const roles = bm.bmRoles(hass, { device: "d" });
+  assert.equal(roles.camera, "camera.chambre_net");
+  assert.equal(roles.track, "switch.chambre_suivi");
+  assert.equal(roles.cry, "binary_sensor.chambre_pleurs");
+  assert.equal(bm.bmLensRoles(hass, {}, roles).small_lens, "camera.chambre_net_2");
+  // Private: Reolink makes the camera unavailable on purpose
+  hass.states["camera.chambre_net"] = st("camera.chambre_net", "unavailable");
+  assert.equal(bm.bmStatus(hass, roles), "offline");
+  hass.states["switch.chambre_mode_prive"] = st("switch.chambre_mode_prive", "on");
+  assert.equal(bm.bmStatus(hass, roles), "privacy");
+});
+
+test("the Sound tile and the mini card's sound line do not say Quiet while nothing listens", async () => {
+  const config = { entities: { camera: "camera.a", cry: "binary_sensor.a_cry", sound: "binary_sensor.a_noise" } };
+  const show = async (tag, cry, sound) => {
+    const hass = makeHass();
+    hass.states = { ...hass.states, "camera.a": st("camera.a", "idle"), "binary_sensor.a_cry": st("binary_sensor.a_cry", cry), "binary_sensor.a_noise": st("binary_sensor.a_noise", sound) };
+    return html(await make(tag, config, hass));
+  };
+  for (const tag of ["baby-monitor-card", "baby-monitor-mini-card"]) {
+    const deaf = await show(tag, "unavailable", "unavailable");
+    assert.match(deaf, /Unavailable/, tag);
+    assert.doesNotMatch(deaf, /Quiet/, tag);
+    assert.match(await show(tag, "unavailable", "off"), /Quiet/, `${tag}: one of them still listens`);
+    assert.match(await show(tag, "unknown", "unavailable"), /Quiet/, `${tag}: a detection that never went off yet`);
+  }
+});
