@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://www.tapo.com/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.png" alt="Tapo" height="40"></a>&nbsp;&nbsp;
+  <a href="https://reolink.com/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/reolink.png" alt="Reolink" height="40"></a>&nbsp;&nbsp;
   <a href="https://www.philips.com/avent"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/philips_avent.png" alt="Philips Avent" height="40"></a>&nbsp;&nbsp;
   <a href="https://getcubo.com/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/cuboai.png" alt="CuboAI" height="40"></a>&nbsp;&nbsp;
   <a href="https://www.harborsleep.com/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/harbor.png" alt="Harbor" height="40"></a>&nbsp;&nbsp;
@@ -48,7 +49,7 @@ A Lovelace card for **baby monitors**: the baby drawn large in the header (aslee
 - **Hold to talk** (as on ha-camera): a microphone button speaks through the camera while it is held — with the mouse, a finger, Enter or Space — and is red once the camera hears you; the camera's sound comes on for the answer. On the video, in fullscreen and in the mini card's live player. It is Home Assistant's own two-way audio, still a preview there: the button shows only for a camera whose integration supports it (Tapo Cameras, Reolink, Ring), played over WebRTC, when Home Assistant is opened over **HTTPS**
 - **Privacy**: a round button at the header's right, as in ha-camera-card — the red live dot while the camera films, a green lock while it is hidden (tap to toggle, hold for its details); while the privacy switch is on, the video gives way to a panel with a *Show the camera* button
 - **Climate tiles**: temperature and humidity against their ideal range (18–22 °C, 40–60 %, configurable), with a marker on the range; sound, night light (with its brightness), heart rate and oxygen (Owlet, Miku…), motion
-- **Sound of the last hour**: 12 bars of 5 minutes — calm, noise, crying — and when the baby last cried
+- **Sound of the last hour**: 12 bars of 5 minutes — calm, noise, crying — and when the baby last cried; *Unavailable*, not *Quiet*, while the sensors that listen do not answer
 - **Actions**: night light (hold for its brightness), lullaby (a media player, a switch or a script), microphone mute, tracking (baby tracking, else auto track), live video (privacy is in the header)
 - **Tapo C840** (with [ha-tapo](https://github.com/juju35/ha-tapo) 1.4.0+): night light with brightness, crying and motion, microphone mute, privacy, tracking (its auto track: the C840 refuses changes to baby tracking), HD | SD, and its detection settings as chips — crying, face cover, sleep, leaving, safe fence
 - **Tonight** (folded): the night strip from `night_start` — asleep, awake, noise, crying — the time asleep, the cries, and Baby Buddy's last feed and diaper change
@@ -64,6 +65,7 @@ The card sorts the entities of the monitor's device into roles by their domain, 
 | | Integration | What the cards show |
 |:---:|---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.png" alt="Tapo" width="20" height="20"> | [Tapo Cameras (ha-tapo)](https://github.com/juju35/ha-tapo) (Marketplace) | Tapo C840 and other Tapo cameras: video, crying, motion, night light, mute, privacy, tracking (auto track), pan and tilt, presets, HD / SD, detection settings |
+| <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/reolink.png" alt="Reolink" width="20" height="20"> | [Reolink](https://www.home-assistant.io/integrations/reolink/) (built in) | Reolink cameras, whatever the language of their entity ids: video, both lenses, crying, motion, privacy, auto tracking, siren, pan and tilt, presets, optical zoom |
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/philips_avent.png" alt="Philips Avent" width="20" height="20"> | [Philips Avent Baby Monitor](https://github.com/thekoma/aventproxy) (Marketplace) | SCD973 / SCD923: video, temperature, night light, lullabies, sound and motion |
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/cuboai.png" alt="CuboAI" width="20" height="20"> | [CuboAI](https://github.com/niruse/cuboai) (Marketplace) | Alerts, night light, camera status |
 | <img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/home_assistant.png" alt="" width="20" height="20"> | [Nanit](https://github.com/indiefan/home_assistant_nanit) (add-on + MQTT) | Video, temperature, humidity |
