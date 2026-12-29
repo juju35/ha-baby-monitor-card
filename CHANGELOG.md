@@ -5,7 +5,7 @@
 ### Fixes
 - **Reolink** in any language: the two lenses of a camera are told by their translation keys, no longer by the English words of their entity ids, and a snapshot camera is never taken for the video.
 - A camera made private is said *Privacy*, with its *Show the camera* button, no longer *Offline* when it stops answering meanwhile, as Reolink's do.
-- The **Sound** tile, and the mini card's sound line, say *Unavailable* while nothing listens, no longer *Quiet*.
+- The **Sound** tile, and the mini card's sound line, say *Unavailable* while the sensors that listen are, no longer *Quiet*.
 
 ## 1.13.0 - 2026-12-27
 

@@ -594,9 +594,10 @@ test("the Sound tile and the mini card's sound line do not say Quiet while nothi
     return html(await make(tag, config, hass));
   };
   for (const tag of ["baby-monitor-card", "baby-monitor-mini-card"]) {
-    const deaf = await show(tag, "unavailable", "unknown");
+    const deaf = await show(tag, "unavailable", "unavailable");
     assert.match(deaf, /Unavailable/, tag);
     assert.doesNotMatch(deaf, /Quiet/, tag);
     assert.match(await show(tag, "unavailable", "off"), /Quiet/, `${tag}: one of them still listens`);
+    assert.match(await show(tag, "unknown", "unavailable"), /Quiet/, `${tag}: a detection that never went off yet`);
   }
 });

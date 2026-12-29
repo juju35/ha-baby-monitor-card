@@ -986,9 +986,10 @@ class BabyMonitorCard extends RcCard {
     </button>`;
   }
 
-  // What listens (crying, sound) does not answer: nobody knows whether the baby is quiet
+  // What listens (crying, sound) does not answer: nobody knows whether the baby is quiet. Unknown is another thing: a
+  // detection that never went off yet
   _deaf(m) {
-    return ["cry", "sound"].every((role) => bmGone(m.s(role)));
+    return ["cry", "sound"].every((role) => (m.s(role)?.state ?? "unavailable") === "unavailable");
   }
 
   _tileGrid(m) {
