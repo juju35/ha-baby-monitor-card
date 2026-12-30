@@ -156,6 +156,7 @@ ideal_temperature: [19, 21]
 | `ideal_temperature` | list | `[18, 22]` | Advanced (YAML only): `[min, max]` in the sensor's unit (64–72 in °F) |
 | `ideal_humidity` | list | `[40, 60]` | Advanced (YAML only): `[min, max]` |
 | `zoom` | boolean | `true` | Mini card: the zoom button |
+| `fold` | boolean / `auto` | — | Mini card, YAML only, for a page of cards that fold on their header (House Card sets it): only its button goes from the compact view to the full card and back, a click elsewhere does not. `false`: the full card comes first |
 | `language` | string | Home Assistant's | Advanced: one of the [languages](#translations) |
 
 ### Recordings

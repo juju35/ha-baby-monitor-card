@@ -113,10 +113,16 @@ export const RC_BASE_STYLES = `
 // The zoom / detail button of the mini cards and the overviews.
 export const RC_ZOOM_STYLES = `
   /* 40 px to tap, laid out as the 24 px it looks (the negative margins). */
-  .zoom { all: unset; flex: none; cursor: pointer; width: 40px; height: 40px; margin: -12px -12px -12px -8px; border-radius: 50%;
-          display: grid; place-items: center; color: var(--secondary-text-color); }
-  .zoom ha-icon { --mdc-icon-size: 16px; }
-  .zoom:hover { background: color-mix(in srgb, var(--rc-idle) 16%, transparent); color: var(--primary-text-color); }
+  .zoom { all: unset; flex: none; order: var(--fold-order, 0); cursor: pointer; position: var(--fold-position, relative); width: var(--fold-width, 40px); height: var(--fold-height, 40px); margin: var(--fold-margin, -12px -12px -12px -8px); border-radius: 50%;
+          align-self: var(--fold-align, auto); display: grid; place-items: center; color: var(--secondary-text-color); }
+  .zoom ha-icon { --mdc-icon-size: 16px; display: var(--fold-arrows, inline-flex); }
+  .zoom:hover { background: var(--fold-hover, color-mix(in srgb, var(--rc-idle) 16%, transparent)); color: var(--primary-text-color); }
+  /* A page that shows several cards one under the other can have a chevron instead, and the whole header for it (--fold-…). */
+  .zoom::after { content: ""; position: absolute; inset: var(--fold-area, 0); border-radius: var(--fold-radius, 50%); }
+  .zoom svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: var(--fold-chevron, none); pointer-events: none; }
+  .zoom[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .head:has(> .zoom) { position: relative; }
+  .head:has(> .zoom) :is(.ptg, .seg) { position: relative; z-index: 3; }
   .zoom:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
 `;
 

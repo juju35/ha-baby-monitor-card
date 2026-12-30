@@ -26,7 +26,7 @@ export const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
       super();
       // A click anywhere else brings the card back to its compact view.
       this._onUnzoom = (ev) => {
-        if (rcOutside(this, ev)) rcUnzoom(this);
+        if (this._config?.fold == null && rcOutside(this, ev)) rcUnzoom(this);
       };
     }
 
@@ -39,8 +39,15 @@ export const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
     disconnectedCallback() {
       super.disconnectedCallback?.();
       this._unzoom?.off();
-      // Left (another dashboard view, a conditional card hidden): back to the compact view.
-      rcUnzoom(this);
+      // Left (another dashboard view, a conditional card hidden): back to the compact view, or as it was.
+      if (this._config?.fold == null) rcUnzoom(this);
+    }
+
+    // `fold`: only its button goes from a view to the other, as the cards of a page that fold on their header; `false`:
+    // the full card comes first
+    setConfig(config) {
+      this._zoomed = config?.fold === false;
+      super.setConfig(config);
     }
 
     getCardSize() {
@@ -52,7 +59,20 @@ export const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
       return { columns: 12, min_columns: 6, rows: "auto" };
     }
 
+    // From a view to the other the card is emptied, then filled a moment later: shorter in between, the page would move up.
+    // Its height is held meanwhile
+    _holdHeight() {
+      const zoomed = !!this._zoomed;
+      if (this._shownZoomed !== undefined && this._shownZoomed !== zoomed && this.offsetHeight) {
+        clearTimeout(this._held);
+        this.style.minHeight = `${this.offsetHeight}px`;
+        this._held = setTimeout(() => this.style.removeProperty("min-height"), 300);
+      }
+      this._shownZoomed = zoomed;
+    }
+
     _draw(items) {
+      this._holdHeight();
       const config = this._config;
       // The base card's own filter does the work: off zoomed in, always on in an `alertsOnly` compact view.
       if (this._zoomed) this._config = { ...config, only_alerts: false, hide_when_clear: false };
@@ -109,7 +129,9 @@ export const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
       button.className = "zoom";
       button.title = title;
       button.setAttribute?.("data-rc-own", "");
-      button.innerHTML = `<ha-icon icon="${rcZoomIcon(this)}"></ha-icon>`;
+      button.setAttribute?.("aria-expanded", String(!!this._zoomed));
+      // The chevron: for a page that asks for it (--fold-…)
+      button.innerHTML = `<ha-icon icon="${rcZoomIcon(this)}"></ha-icon><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>`;
       button.addEventListener("click", (ev) => rcZoomClick(this, ev));
       head.appendChild(button);
     }

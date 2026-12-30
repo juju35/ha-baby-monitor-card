@@ -2341,11 +2341,14 @@ class BabyMonitorCard extends RcCard {
     .banner .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; display: flex; gap: 1px; }
     .banner .ground.rib span { flex: 1; }
     .st-offline .banner .ground.rib span { background: #5f5e5a !important; }
-    .banner .zoom { position: absolute; z-index: 2; top: 5px; right: 5px; width: 24px; height: 24px; margin: 0; color: #0c447c;
-                    background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); backdrop-filter: blur(4px); }
-    .banner.night .zoom, .st-offline .banner .zoom { color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
-    .banner .zoom:hover { background: rgba(255,255,255,.75); color: #0c447c; }
-    .banner.night .zoom:hover { background: rgba(255,255,255,.22); color: #fff; }
+    .banner .zoom { position: absolute; z-index: 2; inset: var(--fold-corner, 5px 5px auto auto); width: var(--fold-wide, 24px); height: var(--fold-wide, 24px); box-sizing: border-box; margin: 0;
+                    padding: var(--fold-padding, 0); place-items: var(--fold-place, center); color: #0c447c;
+                    background: var(--fold-plate, rgba(255,255,255,.55)); box-shadow: var(--fold-plate, inset 0 0 0 1px rgba(255,255,255,.7)); backdrop-filter: var(--fold-plate, blur(4px)); }
+    .banner .zoom svg { box-sizing: border-box; width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: rgba(255,255,255,.6); }
+    .banner.night .zoom svg, .st-offline .banner .zoom svg { background: rgba(20,26,38,.45); }
+    .banner.night .zoom, .st-offline .banner .zoom { color: #fff; background: var(--fold-plate, rgba(255,255,255,.12)); box-shadow: var(--fold-plate, inset 0 0 0 1px rgba(255,255,255,.2)); }
+    .banner .zoom:hover { background: var(--fold-plate, rgba(255,255,255,.75)); color: #0c447c; }
+    .banner.night .zoom:hover { background: var(--fold-plate, rgba(255,255,255,.22)); color: #fff; }
     .banner .tt { min-width: 0; flex: 1 1 auto; }
     /* The privacy switch, as ha-camera-card's: round, at the header's right, over the nursery (clear of the zoom) */
     .ptg { flex: none; width: 40px; height: 40px; margin: 0 0 0 auto; padding: 0; border: none; border-radius: 50%; cursor: pointer;
@@ -2479,6 +2482,9 @@ rcRegister(BabyMonitorCard, BabyMonitorCardEditor, "Baby Monitor Card", "A baby 
 const BM_MINI_STYLES = `
     /* illustration: false — the full card's plain header, 12 px from the edges of the borderless mini card */
     ha-card.bn > .head { padding: 12px; }
+    /* The sound of the last hour, the floor of the banner, stays under the plain header */
+    ha-card.bn > .ground { display: flex; gap: 1px; height: 10px; }
+    ha-card.bn > .ground span { flex: 1; }
     .mvid { position: relative; aspect-ratio: 16 / 10; background: #262626; overflow: hidden; }
     .mvid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
     .mls { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
@@ -2588,7 +2594,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const sub = c.show_subtitle !== false ? this._subText(m) : "";
     // Privacy in the header, as ha-camera-card's; `illustration: false`: the full card's plain header.
     const subHtml = sub ? `<div class="subt">${rcEsc(sub)}</div>` : "";
-    const banner = c.illustration !== false ? this._banner(m, subHtml, this._ground(m.ribbon), this._privacyToggle(m)) : this._plainHead(m, subHtml);
+    const banner = c.illustration !== false ? this._banner(m, subHtml, this._ground(m.ribbon), this._privacyToggle(m)) : `${this._plainHead(m, subHtml)}${m.ribbon ? this._ground(m.ribbon) : ""}`;
     const cls = `lvl-${BM_LEVEL[m.status]} st-${m.status} bn${dark ? " dk" : ""}`;
     const inside = `${banner}${this._miniBody(m)}`;
     // The same content again (a sensor's last decimals): left as it is, with its listeners.
