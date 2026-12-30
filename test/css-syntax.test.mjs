@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as acorn from "acorn";
 import * as csstree from "css-tree";
-import { readSrc } from "./source.mjs";
+import { readSrc, source } from "./source.mjs";
 
 const SRC = new URL("../src/", import.meta.url);
 const files = readdirSync(SRC)
@@ -81,7 +81,7 @@ test("every style sheet of the cards parses without error", () => {
 
 // A page of Home Assistant's app for the Mac knows no `:fullscreen`: the whole rule is lost, unless it is in an `:is()`
 test("no style is lost where `:fullscreen` is unknown", () => {
-  const code = readFileSync(new URL("../dist/ha-baby-monitor-card.js", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const code = (readFileSync(new URL("../src/baby-monitor-card.js", import.meta.url), "utf8") + source).replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!code.includes(":not(:fullscreen)"), "in a :not()");
   assert.deepEqual(code.match(/[\w\])][^{};()\n]*,[^{};()\n]*:fullscreen[^{};()]*\{/g), null, "in a list with others");
 });
