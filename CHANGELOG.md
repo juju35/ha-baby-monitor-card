@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.1 - 2026-12-30
+
+### Fixes
+- **Home Assistant's app for the Mac**, whose pages have no fullscreen of their own: the video over the whole window is black around and as tall as the window, as elsewhere.
+
 ## 1.16.0 - 2026-12-30
 
 ### Features

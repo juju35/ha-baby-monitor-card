@@ -2085,7 +2085,7 @@ class BabyMonitorCard extends RcCard {
     .top:has(> .banner) + .vid:not(.full) { margin-top: 0; }
     .vs, .vs > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
     .vs > img { object-fit: cover; }
-    .vid.full, .vid:fullscreen { aspect-ratio: auto; border-radius: 0; background: #000; cursor: default; }
+    :is(.vid.full, .vid:fullscreen) { aspect-ratio: auto; border-radius: 0; background: #000; cursor: default; }
     .vid.full .vs > img { object-fit: contain; }
     /* Zoomed: the picture alone is scaled, under the controls. One finger scrolls the page until then. */
     .vid { touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
