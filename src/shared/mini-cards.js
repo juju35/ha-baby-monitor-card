@@ -26,7 +26,7 @@ export const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
       super();
       // A click anywhere else brings the card back to its compact view.
       this._onUnzoom = (ev) => {
-        if (rcOutside(this, ev)) rcUnzoom(this);
+        if (this._config?.fold !== false && rcOutside(this, ev)) rcUnzoom(this);
       };
     }
 
@@ -41,6 +41,12 @@ export const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
       this._unzoom?.off();
       // Left (another dashboard view, a conditional card hidden): back to the compact view.
       rcUnzoom(this);
+    }
+
+    // `fold: false`: the full card from the start, a click elsewhere leaves it so
+    setConfig(config) {
+      this._zoomed = config?.fold === false;
+      super.setConfig(config);
     }
 
     getCardSize() {
@@ -109,7 +115,9 @@ export const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
       button.className = "zoom";
       button.title = title;
       button.setAttribute?.("data-rc-own", "");
-      button.innerHTML = `<ha-icon icon="${rcZoomIcon(this)}"></ha-icon>`;
+      button.setAttribute?.("aria-expanded", String(!!this._zoomed));
+      // The chevron: for a page that asks for it (--fold-…)
+      button.innerHTML = `<ha-icon icon="${rcZoomIcon(this)}"></ha-icon><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>`;
       button.addEventListener("click", (ev) => rcZoomClick(this, ev));
       head.appendChild(button);
     }

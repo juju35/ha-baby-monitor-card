@@ -4,6 +4,7 @@
 
 ### Features
 - **Tapo recordings start sooner** (as on ha-camera): with [ha-tapo](https://github.com/juju35/ha-tapo) 1.8.0 or newer, a recording plays while it is copied from the camera, under the live video. A moment not copied yet plays as soon as the copy reaches it. Where that is not possible, it plays once it is whole, as before.
+- **The mini card among other cards**: its zoom button can be the chevron of a page that shows several cards one under the other, on the whole header, as in the rooms of House Card: from the compact view to the full card, and back. `fold: false` (YAML only) shows the full card from the start.
 
 ### Fixes
 - **Reolink recordings**: one that Home Assistant's player can't play now says so, instead of loading for ever.
