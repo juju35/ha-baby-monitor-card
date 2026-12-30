@@ -1208,7 +1208,7 @@ class BabyMonitorCard extends RcCard {
 
   // ── Recordings (juju35/ha-camera#151) ──
   // Under the card, folded: the camera's recordings on a timeline (bm-recordings), from the folder set in `recordings`,
-  // else the SD card's own with Tapo Cameras. Nothing is asked before it is unfolded; kept, as the video, when the rest
+  // else the camera's own storage with Tapo Cameras or Reolink. Nothing is asked before it is unfolded; kept, as the video, when the rest
   // of the card is drawn again.
   _syncRecs(m) {
     const box = this._skel?.recs;
@@ -1216,8 +1216,8 @@ class BabyMonitorCard extends RcCard {
     const c = this._config;
     // The same for both lenses: one memory card, one folder
     const entity = m.roles.first_lens ?? m.roles.camera;
-    const recordings = !entity || c.recordings === false || (c.recordings_admin_only && this._hass.user?.is_admin === false) ? null : bmRecConf(c.recordings) || bmRecTapo(this._hass, entity) || (m.roles.native ? bmRecTapo(this._hass, m.roles.native) : null);
-    const [source] = bmRecSources(this._hass, [{ key: entity, name: "", recordings }], () => this._items && this._syncRecs(this._items));
+    const recordings = !entity || c.recordings === false || (c.recordings_admin_only && this._hass.user?.is_admin === false) ? null : bmRecConf(c.recordings) || bmRecAuto(this._hass, entity) || (m.roles.native ? bmRecAuto(this._hass, m.roles.native) : null);
+    const [source] = bmRecSources(this._hass, [{ key: entity, name: "", recordings, storage: bmRecStorage(this._hass, entity) || bmRecStorage(this._hass, m.roles.native) }], () => this._items && this._syncRecs(this._items));
     box.hidden = !source;
     const open = !!source && !!this._recOpen;
     if (!open) {
