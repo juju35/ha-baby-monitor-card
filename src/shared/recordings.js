@@ -5,7 +5,7 @@
 // before it is chosen. The favourites are kept with the Home Assistant user: the same on every device.
 import { bmGoFull } from "./video-zoom.js";
 import { rcEsc } from "./helpers.js";
-import { BM_REC_TRIGGER_ICONS, bmRecAltQuality, bmRecAt, bmRecClips, bmRecCopied, bmRecDays, bmRecIsHls, bmRecPlayer, bmRecReady, bmRecSigned } from "./recordings-source.js";
+import { BM_REC_TRIGGER_ICONS, bmRecAltQuality, bmRecAt, bmRecClips, bmRecCopied, bmRecDays, bmRecIsHls, bmRecKeepRate, bmRecLive, bmRecLiveId, bmRecNative, bmRecPlayer, bmRecRate, bmRecReady, bmRecSigned } from "./recordings-source.js";
 
 export const BM_REC_SPEEDS = [0.5, 1, 1.5, 2, 4];
 export const BM_REC_ZOOMS = [1, 1.5, 2, 3, 4];
@@ -128,6 +128,26 @@ class BmRecordingsBase extends HTMLElement {
     return { url: full, hls };
   }
 
+  // The address of a recording once it can be played from `offset`: a copy from the camera (Tapo Cameras) while it goes on
+  // (`live`), or once it is whole when that fails or with `whole`.
+  async _playable(id, offset, signal, whole) {
+    if (!bmRecCopied(id)) return this._resolve(id);
+    if (!whole && !this._urls.has(id)) {
+      try {
+        const media = await this._resolve(bmRecLiveId(id));
+        if (!media.hls) return media;
+        if (!signal.aborted) await bmRecLive(media.url, offset, signal);
+        return { ...media, live: true };
+      } catch (err) {
+        // An older ha-tapo, or a copy that started without it
+        if (signal.aborted) throw err;
+      }
+    }
+    const media = await this._resolve(id);
+    if (!signal.aborted) await bmRecReady(media.url, signal);
+    return media;
+  }
+
   async _url(id) {
     return (await this._resolve(id)).url;
   }
@@ -147,18 +167,23 @@ class BmRecordingsBase extends HTMLElement {
     return !!customElements.get('ha-hls-player');
   }
 
-  async _mountHls(video, url, { fit = 'contain', muted = false, autoPlay = true, onFatal } = {}) {
+  async _mountHls(video, url, { fit = 'contain', muted = false, autoPlay = true, live = false, onFatal } = {}) {
     await this._ensureHls();
     const el = Object.assign(document.createElement('ha-hls-player'), { fitMode: fit, playsInline: true, muted, autoPlay, controls: false, url });
     if (onFatal) {
-      el.addEventListener('streams', (ev) => {
-        if (ev.detail?.hasVideo === false && ev.detail?.hasAudio === false && el.shadowRoot?.querySelector('ha-alert.fatal')) onFatal(el);
+      // Its message is drawn after the event. A copy that stops (`live`) is not tried again: its file is asked for
+      el.addEventListener('streams', async (ev) => {
+        if (ev.detail?.hasVideo !== false || ev.detail?.hasAudio !== false) return;
+        await el.updateComplete;
+        if (el.shadowRoot?.querySelector(live ? 'ha-alert' : 'ha-alert.fatal')) onFatal(el);
       });
     }
     video.hidden = true;
     video.after(el);
     await el.updateComplete;
-    return { el, video: el.videoElement || el.shadowRoot?.querySelector('video') || null };
+    const played = el.videoElement || el.shadowRoot?.querySelector('video') || null;
+    if (played && live) bmRecKeepRate(played);
+    return { el, video: played };
   }
 
   // ── Drawing ──
@@ -406,6 +431,8 @@ export class BmRecordings extends BmRecordingsBase {
       this._setZoom(1);
       this._poster(clip);
     }
+    // Not copied that far yet: asked for again from there
+    if (this._beyond(offset)) this._stop();
     this._from = offset;
     this._failed = false;
     if (this._loaded()) {
@@ -413,6 +440,23 @@ export class BmRecordings extends BmRecordingsBase {
       if (play) this._play();
     } else if (play) this._load();
     this._draw();
+  }
+
+  // A moment the copy being played has not reached
+  _beyond(offset) {
+    const ranges = this._live && this._loaded() && this._media().seekable;
+    return !!ranges?.length && offset > ranges.end(ranges.length - 1) + 1;
+  }
+
+  // The recording being copied can't be played on the way: from the same moment, once it is whole
+  _loadWhole() {
+    if (!this._live) return false;
+    const at = this._media()?.currentTime || this._from || 0;
+    this._stop();
+    this._whole = this._clip.id;
+    this._from = at;
+    this._load();
+    return true;
   }
 
   // The picture saved with it, until the video plays
@@ -444,16 +488,15 @@ export class BmRecordings extends BmRecordingsBase {
     }, 1500);
     this._drawPlayer();
     try {
-      const { url, hls } = await this._resolve(mediaId);
-      if (copied && !wait.signal.aborted) await bmRecReady(url, wait.signal);
+      const { url, hls, live } = await this._playable(mediaId, this._from || 0, wait.signal, this._whole === clip.id);
       if (wait.signal.aborted) return;
       this._hls = hls;
-      const nativeHls = !hls || !!this._video.canPlayType?.('application/vnd.apple.mpegurl');
-      if (nativeHls) {
+      this._live = !!live;
+      if (bmRecNative(this._video, hls, live)) {
         this._wait = null;
         this._copying = false;
         this._video.src = url;
-        this._video.playbackRate = this._speed;
+        bmRecRate(this._video, this._speed);
         const a = this._q('.dl');
         if (!hls) {
           a.href = url;
@@ -465,8 +508,9 @@ export class BmRecordings extends BmRecordingsBase {
           fit: 'contain',
           muted: this._video.muted,
           autoPlay: true,
+          live,
           onFatal: (el) => {
-            if (this._hlsEl !== el) return;
+            if (this._hlsEl !== el || this._loadWhole()) return;
             this._stop();
             this._failed = true;
             this._drawPlayer();
@@ -483,8 +527,9 @@ export class BmRecordings extends BmRecordingsBase {
         this._hlsVideo = mounted.video;
         if (mounted.video) {
           this._bindVideo(mounted.video);
-          mounted.video.playbackRate = this._speed;
+          bmRecRate(mounted.video, this._speed);
           mounted.video.muted = this._video.muted;
+          if (live) this._play();
         }
       }
     } catch (_e) {
@@ -528,6 +573,7 @@ export class BmRecordings extends BmRecordingsBase {
     this._busy = false;
     this._failed = false;
     this._hls = false;
+    this._live = false;
     if (this._hlsEl) {
       this._hlsEl.remove();
       this._hlsEl = null;
@@ -546,6 +592,8 @@ export class BmRecordings extends BmRecordingsBase {
 
   // The length of the recording: the video's own once known, else what its name says
   _length() {
+    // Being copied: the video only knows what is there
+    if (this._live && this._clip?.end) return this._clip.end - this._clip.start;
     const d = this._media()?.duration;
     return Number.isFinite(d) && d > 0 ? d : this._clip?.end ? this._clip.end - this._clip.start : 0;
   }
@@ -604,7 +652,7 @@ export class BmRecordings extends BmRecordingsBase {
       if (next && end !== null && next.start - end <= 5 && next.day === this._clip.day) this._show(next, 0, true);
     };
     v.onerror = () => {
-      if (!this._loaded()) return;
+      if (!this._loaded() || this._loadWhole()) return;
       // Its address may have run out: a new one is asked for with the next try
       this._urls.delete(this._clipId(this._clip));
       this._stop();
@@ -629,8 +677,17 @@ export class BmRecordings extends BmRecordingsBase {
     this._bindVideo(this._video);
     const seek = this._q('.seek input');
     seek.oninput = () => {
-      if (this._loaded()) this._media().currentTime = Number(seek.value);
-      else this._show(this._clip, Number(seek.value));
+      const at = Number(seek.value);
+      this._ahead = this._beyond(at) ? at : null;
+      if (this._ahead !== null) return;
+      if (this._loaded()) this._media().currentTime = at;
+      else this._show(this._clip, at);
+    };
+    // Let go past what is copied: played from there once it is
+    seek.onchange = () => {
+      const at = this._ahead;
+      this._ahead = null;
+      if (at !== null && at !== undefined) this._show(this._clip, at, true);
     };
     this._bindPan(this._q('.screen'));
     this._bindScrub(this._q('.day'));
@@ -923,7 +980,7 @@ export class BmRecordings extends BmRecordingsBase {
       }
       case 'speed':
         this._speed = next(BM_REC_SPEEDS, this._speed);
-        this._media().playbackRate = this._speed;
+        bmRecRate(this._media(), this._speed);
         this._drawPlayer();
         break;
       case 'zoom':

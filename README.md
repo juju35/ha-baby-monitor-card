@@ -162,7 +162,7 @@ ideal_temperature: [19, 21]
 
 A **Recordings** section, folded at the foot of the card, plays the camera's recordings on a timeline, as [ha-camera](https://github.com/juju35/ha-camera) does: the day, its 24 hours with a block per recording (a tap plays that moment), and the recordings side by side; play / pause, position, speed, zoom, sound, a picture of the moment, download, fullscreen, **Live** to go back to the camera, and favourites kept with your Home Assistant user. Nothing is asked before it is unfolded, and no video is loaded before it is chosen. The buttons beside play go to the previous and the next recording, and one that follows within 5 seconds plays by itself; keys: Space to play, ← and → for 10 seconds, M for the sound, F for fullscreen.
 
-With **Tapo Cameras** ([ha-tapo](https://github.com/juju35/ha-tapo), 1.6.0 or newer) and an SD card in the camera, it is found by itself.
+With **Tapo Cameras** ([ha-tapo](https://github.com/juju35/ha-tapo), 1.6.0 or newer) and an SD card in the camera, it is found by itself. With ha-tapo 1.8.0 or newer, a recording plays while it is copied from the camera.
 
 With **Reolink**, there is nothing to set either: the recordings of its SD card, Home Hub or NVR play as a stream, in SD until you ask for HD, with a filter by what was detected (person, vehicle, animal, package, alert) and how full the storage is; they have no download.
 
