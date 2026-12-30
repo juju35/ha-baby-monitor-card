@@ -144,7 +144,7 @@ ideal_temperature: [19, 21]
 | `hide_overlay` | list | — | Both, YAML only: what to leave out of the video — `live`, `quality` (HD / SD in fullscreen), `sound`, `pip`, `details`, `full`, `ptz` (the pad and the optical zoom), `optical_zoom`, `preset`, `talk`, `light`, `track`, `siren`. The compact view keeps its own buttons |
 | `frigate` | map | — | Both: for a [Frigate](https://github.com/blakeblackshear/frigate-hass-integration) camera. `player`: `auto` (Home Assistant's player, Frigate's sub-stream in SD), `frigate` (every stream straight from Frigate's go2rtc) or `home_assistant` (never, and no HD / SD switch of Frigate). `sd_stream`: the go2rtc stream of Frigate played in SD (`{camera}_sub`, `{camera}` being the name of the camera in Frigate). `instance` (YAML only): the client id of the Frigate server, the camera's own by default. The HD / SD choice is kept in the browser |
 | `controls_from` | string | found by itself | Both: for a Frigate camera, the native camera it reads (Tapo…): the only one of its area that does not come from Frigate, else the one with its name. The card takes from its device what the Frigate one has not (privacy, pan and tilt, night light, crying…) and its recordings, and plays it while Frigate is unavailable, with *Frigate unavailable* on the picture. A role set in `entities` wins; `false` (YAML) for none |
-| `recordings` | string or map | found with Tapo Cameras | Both: where the camera's [recordings](#recordings) are — a folder of Home Assistant's media (`/media/nursery`), or (YAML only) `{ path, day_format, file_format, autoplay, thumbnails }`; `false` for none |
+| `recordings` | string or map | found with Tapo Cameras and Reolink | Both: where the camera's [recordings](#recordings) are — a folder of Home Assistant's media (`/media/nursery`), or (YAML only) `{ path, day_format, file_format, autoplay, thumbnails }`; `false` for none |
 | `recordings_admin_only` | boolean | `false` | Both: the recordings for the administrators only. It hides them from the card, it is not an access right: Home Assistant's media browser still lists them for every user, unless the camera's own integration refuses them (an option of ha-tapo) |
 | `show_tonight` | boolean | `true` | Both: the night strip in the Tonight section |
 | `illustration` | boolean | `true` | Both: the illustrated header (a plain header otherwise) |
@@ -160,9 +160,13 @@ ideal_temperature: [19, 21]
 
 ### Recordings
 
-A **Recordings** section, folded at the foot of the card, plays the camera's recordings on a timeline, as [ha-camera](https://github.com/juju35/ha-camera) does: the day, its 24 hours with a block per recording (a tap plays that moment), and the recordings side by side; play / pause, position, speed, zoom, sound, a picture of the moment, download, fullscreen, **Live** to go back to the camera, and favourites kept with your Home Assistant user. Nothing is asked before it is unfolded, and no video is loaded before it is chosen.
+A **Recordings** section, folded at the foot of the card, plays the camera's recordings on a timeline, as [ha-camera](https://github.com/juju35/ha-camera) does: the day, its 24 hours with a block per recording (a tap plays that moment), and the recordings side by side; play / pause, position, speed, zoom, sound, a picture of the moment, download, fullscreen, **Live** to go back to the camera, and favourites kept with your Home Assistant user. Nothing is asked before it is unfolded, and no video is loaded before it is chosen. The buttons beside play go to the previous and the next recording, and one that follows within 5 seconds plays by itself; keys: Space to play, ← and → for 10 seconds, M for the sound, F for fullscreen.
 
-With **Tapo Cameras** ([ha-tapo](https://github.com/juju35/ha-tapo), 1.6.0 or newer) and an SD card in the camera, it is found by itself. Otherwise, give the folder where your recordings are written:
+With **Tapo Cameras** ([ha-tapo](https://github.com/juju35/ha-tapo), 1.6.0 or newer) and an SD card in the camera, it is found by itself.
+
+With **Reolink**, there is nothing to set either: the recordings of its SD card, Home Hub or NVR play as a stream, in SD until you ask for HD, with a filter by what was detected (person, vehicle, animal, package, alert) and how full the storage is; they have no download.
+
+Otherwise, give the folder where your recordings are written:
 
 ```yaml
 type: custom:baby-monitor-card

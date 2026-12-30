@@ -2,11 +2,52 @@
 // A camera's recordings, read from Home Assistant's media browser: a folder of files (`media-source://…`, or a path in
 // a media folder), a folder per day in it. The days and the hours are read from the names, whatever the integration
 // that writes them; `day_format` and `file_format` say how when they are not guessed right. Tapo Cameras (ha-tapo)
-// lists the SD card's own recordings: found by themselves.
+// and Reolink list their own recordings: found by themselves.
 
 export const BM_REC_BROWSE_MAX = 60; // folders looked into to find the days
 export const BM_REC_DEPTH = 4;
 const BM_REC_TAPO = 'media-source://tapo_cameras';
+const BM_REC_REOLINK = 'media-source://reolink';
+const BM_REC_REOLINK_CAM = /^media-source:\/\/reolink\/CAM\|([^|]+)\|(\d+)$/;
+const BM_REC_REOLINK_RES = /^media-source:\/\/reolink\/RES\|/;
+const BM_REC_REOLINK_EVE = /^media-source:\/\/reolink\/EVE\|/;
+const BM_REC_REOLINK_SWAP = { sub: 'main', main: 'sub', autotrack_sub: 'autotrack_main', autotrack_main: 'autotrack_sub' };
+const BM_REC_TRIGGER_ORDER = ['alert', 'person', 'package', 'vehicle', 'animal'];
+const BM_REC_TRIGGER_MAP = [
+  [/^(intrusion|crossline|linger|taken|forgotten)$/, 'alert'],
+  [/^(person|people|faces?|visitors?)$/, 'person'],
+  [/^packages?$/, 'package'],
+  [/^(vehicles?|cars?|bicycles?|motorcycles?)$/, 'vehicle'],
+  [/^(pets?|animals?|dogs?|cats?)$/, 'animal'],
+];
+export const BM_REC_TRIGGER_ICONS = {
+  alert: 'mdi:shield-alert-outline',
+  person: 'mdi:walk',
+  vehicle: 'mdi:car',
+  animal: 'mdi:paw',
+  package: 'mdi:package-variant-closed',
+};
+
+export function bmRecTriggers(title) {
+  const m = /\d{1,2}:\d{2}:\d{2}\s+\d+:\d{2}:\d{2}\s+(.+)$/.exec(String(title || ''));
+  if (!m) return [];
+  const found = new Set();
+  for (const word of m[1].toLowerCase().match(/[a-z]+/g) || []) {
+    const hit = BM_REC_TRIGGER_MAP.find(([re]) => re.test(word));
+    if (hit) found.add(hit[1]);
+  }
+  return BM_REC_TRIGGER_ORDER.filter((k) => found.has(k));
+}
+
+export function bmRecAltQuality(id) {
+  const m = /^(media-source:\/\/reolink\/FILE\|[^|]+\|[^|]+\|)([^|]+)(\|.+)$/.exec(String(id || ''));
+  if (!m || !BM_REC_REOLINK_SWAP[m[2]]) return null;
+  return `${m[1]}${BM_REC_REOLINK_SWAP[m[2]]}${m[3]}`;
+}
+
+export function bmRecIsHls(url, mime) {
+  return /mpegurl/i.test(mime || '') || /\.m3u8(?:$|\?)/i.test(url || '');
+}
 const bmRecPad = (n) => String(n).padStart(2, '0');
 const bmRecDay = (y, m, d) => {
   const date = new Date(Number(y), Number(m) - 1, Number(d));
@@ -75,8 +116,8 @@ export function bmRecTimes(name, format) {
       if (hit) times.push(bmRecSeconds(+hit[1], +hit[2], 0));
     }
     [start = null, end = null] = times;
-    // A length after the hour: "12:05:10 0:00:21"
-    const length = end === null && /\s(\d):(\d\d):(\d\d)$/.exec(base);
+    // A length after the hour: "12:05:10 0:00:21" or Reolink "12:05:10 0:00:21 Person Motion"
+    const length = end === null && /\s(\d):(\d\d):(\d\d)(?=\D|$)/.exec(base);
     if (start !== null && length) end = start + bmRecSeconds(+length[1], +length[2], +length[3]);
   }
   if (start === null) return null;
@@ -107,6 +148,33 @@ export function bmRecTapo(hass, entity) {
   const device = hass.devices?.[reg.device_id];
   const entry = device?.primary_config_entry || device?.config_entries?.[0];
   return entry ? { path: `${BM_REC_TAPO}/${entry}`, dayFormat: '', fileFormat: '', found: true } : null;
+}
+
+function bmRecLens(hass, entity) {
+  const tk = hass?.entities?.[entity]?.translation_key || '';
+  const m = /_lens_(\d+)(?:_|$)/.exec(tk) || /_lens_(\d+)(?:_|$)/.exec(entity || '');
+  return m ? Number(m[1]) : null;
+}
+
+// Reolink: a camera's own recordings on its SD card, Home Hub or NVR, under media-source://reolink.
+export function bmRecReolink(hass, entity) {
+  const reg = hass?.entities?.[entity];
+  if (reg?.platform !== 'reolink') return null;
+  const device = hass.devices?.[reg.device_id];
+  const entry = device?.primary_config_entry || device?.config_entries?.[0];
+  if (!entry) return null;
+  const lens = bmRecLens(hass, entity);
+  return {
+    path: `${BM_REC_REOLINK}/CAM|${entry}|${lens ?? 0}`,
+    dayFormat: '',
+    fileFormat: '',
+    found: 'reolink',
+    reolink: { entry, device: reg.device_id, parent: device?.parent_device_id || null, lens },
+  };
+}
+
+export function bmRecAuto(hass, entity) {
+  return bmRecTapo(hass, entity) || bmRecReolink(hass, entity);
 }
 
 // Tapo Cameras copies a recording from the camera when it is asked for, and answers once it is whole: 25 s or so for
@@ -143,19 +211,78 @@ export function bmRecTapoLoad(hass, done) {
     .catch(() => {});
 }
 
+// The cameras Reolink lists (those with replay and storage), asked once per page or again after a while without any.
+let bmRecReolinkList = null;
+let bmRecReolinkAt = 0;
+export function bmRecReolinkLoad(hass, done) {
+  if (bmRecReolinkList?.length || Date.now() - bmRecReolinkAt < 300000) return;
+  bmRecReolinkAt = Date.now();
+  bmRecBrowse(hass, BM_REC_REOLINK)
+    .then((node) => {
+      bmRecReolinkList = (node.children || [])
+        .map((c) => {
+          const hit = BM_REC_REOLINK_CAM.exec(c.media_content_id || '');
+          if (!hit) return null;
+          const thumb = /^\/api\/camera_proxy\/(camera\.[^?]+)$/.exec(c.thumbnail || '')?.[1] || '';
+          const reg = thumb ? hass.entities?.[thumb] : null;
+          const device = reg?.device_id || null;
+          const parent = device ? hass.devices?.[device]?.parent_device_id || null : null;
+          return { id: c.media_content_id, entry: hit[1], ch: Number(hit[2]), device, parent, lens: thumb ? bmRecLens(hass, thumb) : null };
+        })
+        .filter(Boolean);
+      if (bmRecReolinkList.length) done();
+    })
+    .catch(() => {});
+}
+
+function bmRecReolinkPath(info) {
+  if (!bmRecReolinkList?.length || !info) return null;
+  const byEntry = bmRecReolinkList.filter((item) => item.entry === info.entry);
+  if (!byEntry.length) return null;
+  const byDev = byEntry.filter((item) => item.device && (item.device === info.device || (info.parent && item.device === info.parent) || (item.parent && (item.parent === info.device || item.parent === info.parent))));
+  if (byDev.length === 1) return byDev[0].id;
+  if (byDev.length > 1) {
+    const match = info.lens !== null ? byDev.find((item) => item.lens === info.lens || item.ch === info.lens) : byDev.find((item) => item.ch === 0);
+    return (match || byDev[0]).id;
+  }
+  if (info.lens !== null) return byEntry.find((item) => item.ch === info.lens)?.id || null;
+  return byEntry.length === 1 ? byEntry[0].id : null;
+}
+
 // The cameras ({ key, name, recordings }) whose recordings can be shown, for bm-recordings; `done` is called when the
 // ones found by themselves turn out to be there.
 export function bmRecSources(hass, cams, done) {
-  if (hass?.callWS && cams.some((c) => c.recordings?.found)) bmRecTapoLoad(hass, done);
+  if (hass?.callWS && cams.some((c) => c.recordings?.found === true)) bmRecTapoLoad(hass, done);
+  if (hass?.callWS && cams.some((c) => c.recordings?.found === 'reolink')) bmRecReolinkLoad(hass, done);
   return cams
-    .filter((c) => c.recordings && (!c.recordings.found || bmRecTapoList?.has(c.recordings.path)))
-    .map((c) => ({ key: c.key, title: c.name, path: c.recordings.path, dayFormat: c.recordings.dayFormat, fileFormat: c.recordings.fileFormat }));
+    .map((c) => {
+      if (!c.recordings) return null;
+      const path = !c.recordings.found
+        ? c.recordings.path
+        : c.recordings.found === 'reolink'
+          ? bmRecReolinkPath(c.recordings.reolink)
+          : bmRecTapoList?.has(c.recordings.path)
+            ? c.recordings.path
+            : null;
+      return path ? { c, path } : null;
+    })
+    .filter(Boolean)
+    // Two lenses of one camera sharing one SD card or replay channel appear once
+    .filter((item, i, all) => !item.c.recordings.found || all.findIndex((o) => o.path === item.path) === i)
+    .map(({ c, path }) => ({ key: c.key, title: c.name, path, dayFormat: c.recordings.dayFormat, fileFormat: c.recordings.fileFormat, ...(c.storage ? { storage: c.storage } : {}) }));
 }
 
 export const bmRecBrowse = (hass, id) => hass.callWS({ type: 'media_source/browse_media', media_content_id: id });
 const bmRecIsFolder = (node) => !!node.can_expand;
 const bmRecIsVideo = (node) => !!node.can_play && !bmRecIsImage(node);
 const bmRecIsImage = (node) => node.media_class === 'image' || /^image/.test(node.media_content_type || '');
+
+// Reolink lists multiple playback streams under CAM| (sub, main, autotrack_*): pick one, preferring sub (H.264).
+function bmRecReolinkRes(children) {
+  const res = children.filter((c) => bmRecIsFolder(c) && BM_REC_REOLINK_RES.test(c.media_content_id || ''));
+  if (!res.length) return null;
+  return res.find((c) => c.media_content_id.endsWith('|sub')) || res.find((c) => c.media_content_id.endsWith('|main')) || res[0];
+}
 
 // The days of a camera, the latest first: [{ day, folders, clips }]. `folders` are looked into when the day is shown;
 // `clips` are files that say their day themselves, met on the way. Folders of a year, a month and a day work too, and
@@ -182,7 +309,13 @@ export async function bmRecDays(hass, conf) {
     const next = [];
     nodes.forEach((node, i) => {
       const { y, m } = asked[i];
-      for (const child of node.children || []) {
+      const children = node.children || [];
+      const res = bmRecReolinkRes(children);
+      if (res) {
+        next.push({ id: res.media_content_id, y, m });
+        return;
+      }
+      for (const child of children) {
         const name = child.title || '';
         const n = /^\d{1,4}$/.test(name) ? Number(name) : null;
         if (!bmRecIsFolder(child)) {
@@ -211,13 +344,16 @@ export async function bmRecClips(hass, conf, day) {
     const nodes = await Promise.all(folders.slice(0, 48).map((id) => bmRecBrowse(hass, id)));
     const children = nodes.flatMap((n) => n.children || []);
     files.push(...children.filter((c) => !bmRecIsFolder(c)));
-    folders = children.filter(bmRecIsFolder).map((c) => c.media_content_id);
+    folders = children.filter((c) => bmRecIsFolder(c) && !BM_REC_REOLINK_EVE.test(c.media_content_id || '')).map((c) => c.media_content_id);
   }
   const timed = files.map((f) => ({ f, t: bmRecTimes(f.title || '', conf.fileFormat) })).filter((x) => x.t);
   const images = new Map(timed.filter((x) => bmRecIsImage(x.f)).map((x) => [x.t.start, x.f.media_content_id]));
   return timed
     .filter((x) => bmRecIsVideo(x.f))
-    .map(({ f, t }) => ({ id: f.media_content_id, day: day.day, start: t.start, end: t.end, image: images.get(t.start) || null, thumbnail: f.thumbnail || null }))
+    .map(({ f, t }) => {
+      const triggers = bmRecTriggers(f.title);
+      return { id: f.media_content_id, day: day.day, start: t.start, end: t.end, image: images.get(t.start) || null, thumbnail: f.thumbnail || null, ...(triggers.length ? { triggers } : {}) };
+    })
     .sort((a, b) => a.start - b.start);
 }
 
@@ -231,4 +367,44 @@ export function bmRecAt(clips, moment, slack = 0) {
   const near = clips.filter((c) => gap(c) <= slack).sort((a, b) => gap(a) - gap(b))[0];
   const clip = near || clips.find((c) => c.start > moment) || clips.at(-1);
   return clip ? { clip, offset: 0 } : null;
+}
+
+// How full the storage of a Reolink camera is, a sensor of its device: looked for once per registry.
+const bmRecStored = new WeakMap();
+export function bmRecStorage(hass, entity) {
+  const reg = hass?.entities;
+  const device = reg?.[entity]?.device_id;
+  if (!device) return null;
+  const kept = bmRecStored.get(reg) || bmRecStored.set(reg, new Map()).get(reg);
+  if (!kept.has(device)) {
+    const own = Object.values(reg).filter((e) => e.device_id === device && e.entity_id.startsWith('sensor.'));
+    const is = (key) => own.find((e) => e.entity_id.endsWith(`_${key}`) || e.translation_key === key)?.entity_id;
+    kept.set(device, is('sd_storage') || is('hdd_storage') || null);
+  }
+  return kept.get(device);
+}
+
+// The player of the streamed recordings ships with Home Assistant's picture cards, loaded on demand: building one loads it.
+export async function bmRecPlayer(entity) {
+  const helpers = await window.loadCardHelpers?.();
+  if (!helpers) return;
+  helpers.createCardElement({ type: 'picture-entity', entity, camera_view: 'live' });
+  await Promise.race([customElements.whenDefined('ha-hls-player'), new Promise((r) => setTimeout(r, 15000))]);
+}
+
+// The address of a picture behind Home Assistant's sign-in, signed for <img> and <video>.
+const bmRecSignedCache = new Map();
+export async function bmRecSigned(hass, path) {
+  const hit = bmRecSignedCache.get(path);
+  if (hit && hit.until > Date.now()) return hit.url;
+  const { path: signed } = await hass.callWS({ type: 'auth/sign_path', path, expires: 3600 });
+  const url = hass.hassUrl ? hass.hassUrl(signed) : signed;
+  // A long session asks for many thumbnails: the expired paths go first, then the oldest
+  if (bmRecSignedCache.size >= 500) {
+    const now = Date.now();
+    for (const [k, v] of bmRecSignedCache) if (v.until <= now) bmRecSignedCache.delete(k);
+    while (bmRecSignedCache.size >= 500) bmRecSignedCache.delete(bmRecSignedCache.keys().next().value);
+  }
+  bmRecSignedCache.set(path, { url, until: Date.now() + 50 * 60000 });
+  return url;
 }
