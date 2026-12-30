@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { load } from "./load.mjs";
 
-const { bmRecDayOf, bmRecTimes, bmRecPath, bmRecConf, bmRecTapo, bmRecDays, bmRecClips, bmRecAt, bmRecSources, bmRecAuto, bmRecReolink, bmRecIsHls, bmRecTriggers, bmRecAltQuality, bmRecStorage, BM_REC_TRIGGER_ICONS, bmRecCopied, bmRecReady } = load();
+const { bmRecDayOf, bmRecTimes, bmRecPath, bmRecConf, bmRecTapo, bmRecDays, bmRecClips, bmRecAt, bmRecSources, bmRecAuto, bmRecReolink, bmRecIsHls, bmRecTriggers, bmRecAltQuality, bmRecStorage, BM_REC_TRIGGER_ICONS, bmRecCopied, bmRecLive, bmRecReach, bmRecNative, bmRecLiveId, bmRecReady } = load();
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const hms = (h, m, s = 0) => h * 3600 + m * 60 + s;
 
@@ -297,4 +297,42 @@ test("the storage: the sensor of the camera's device, by its name or its key", (
   assert.equal(of(e("sensor.a_stockage", "hdd_storage")), "sensor.a_stockage");
   assert.equal(of(), null);
   assert.equal(bmRecStorage({ entities: {} }, "camera.a"), null);
+});
+
+test("Tapo Cameras: a recording being copied is played once its playlist has the moment asked for", async () => {
+  assert.equal(bmRecLiveId("media-source://tapo_cameras/E/2026-12-22/1-2"), "media-source://tapo_cameras/E/2026-12-22/1-2.m3u8");
+  const part = "#EXTM3U\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXTINF:2.0,\n0.m4s\n#EXTINF:4.5,\n1.m4s\n";
+  assert.equal(bmRecReach(part), 6.5);
+  assert.equal(bmRecReach(`${part}#EXT-X-ENDLIST\n`), Infinity);
+
+  const real = globalThis.fetch;
+  const { signal } = new AbortController();
+  let asked = 0;
+  const answers = (...list) => {
+    asked = 0;
+    globalThis.fetch = async () => {
+      const [status, text = ""] = list[Math.min(asked++, list.length - 1)];
+      return { ok: status === 200, status, text: async () => text };
+    };
+  };
+  try {
+    answers([200, part]);
+    await bmRecLive("/r.m3u8", 0, signal);
+    assert.equal(asked, 1);
+    // The camera is slow to answer, then not that far yet
+    answers([504], [200, part], [200, `${part}#EXTINF:20,\n2.m4s\n`]);
+    await bmRecLive("/r.m3u8", 20, signal);
+    assert.equal(asked, 3);
+    answers([404]);
+    await assert.rejects(bmRecLive("/r.m3u8", 0, signal), /404/);
+  } finally {
+    globalThis.fetch = real;
+  }
+
+  const chrome = { canPlayType: () => "maybe" };
+  assert.ok(bmRecNative(chrome, false, false), "a file");
+  assert.ok(bmRecNative(chrome, true, false), "a whole playlist");
+  assert.ok(!bmRecNative(chrome, true, true), "Chrome can't seek in one that grows");
+  assert.ok(bmRecNative({ ...chrome, webkitSetPresentationMode() {} }, true, true), "Safari can");
+  assert.ok(!bmRecNative({ canPlayType: () => "" }, true, false));
 });
