@@ -2482,6 +2482,9 @@ rcRegister(BabyMonitorCard, BabyMonitorCardEditor, "Baby Monitor Card", "A baby 
 const BM_MINI_STYLES = `
     /* illustration: false — the full card's plain header, 12 px from the edges of the borderless mini card */
     ha-card.bn > .head { padding: 12px; }
+    /* The sound of the last hour, the floor of the banner, stays under the plain header */
+    ha-card.bn > .ground { display: flex; gap: 1px; height: 10px; }
+    ha-card.bn > .ground span { flex: 1; }
     .mvid { position: relative; aspect-ratio: 16 / 10; background: #262626; overflow: hidden; }
     .mvid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
     .mls { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
@@ -2591,7 +2594,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const sub = c.show_subtitle !== false ? this._subText(m) : "";
     // Privacy in the header, as ha-camera-card's; `illustration: false`: the full card's plain header.
     const subHtml = sub ? `<div class="subt">${rcEsc(sub)}</div>` : "";
-    const banner = c.illustration !== false ? this._banner(m, subHtml, this._ground(m.ribbon), this._privacyToggle(m)) : this._plainHead(m, subHtml);
+    const banner = c.illustration !== false ? this._banner(m, subHtml, this._ground(m.ribbon), this._privacyToggle(m)) : `${this._plainHead(m, subHtml)}${m.ribbon ? this._ground(m.ribbon) : ""}`;
     const cls = `lvl-${BM_LEVEL[m.status]} st-${m.status} bn${dark ? " dk" : ""}`;
     const inside = `${banner}${this._miniBody(m)}`;
     // The same content again (a sensor's last decimals): left as it is, with its listeners.

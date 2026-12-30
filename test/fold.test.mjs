@@ -33,10 +33,23 @@ for (const illustration of [false, true]) {
     };
     await show({});
     assert.deepEqual(await now(), [true, false, "false"]);
+    assert.equal(await page.locator(".ground.rib span").count() > 0, true, "the sound of the last hour, with its picture or not");
     await press();
     assert.deepEqual(await now(), [false, true, "true"]);
     await press();
     assert.deepEqual(await now(), [true, false, "false"]);
+    // Low in the page, it does not move
+    await page.setViewportSize({ width: 440, height: 600 });
+    await page.evaluate(() => {
+      document.getElementById("root").style.paddingTop = "900px";
+      scrollTo(0, 99999);
+    });
+    const top = await page.evaluate(() => scrollY);
+    assert.ok(top > 0);
+    await page.evaluate(() => el.shadowRoot.querySelector(".zoom").click());
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => scrollY), top);
+    assert.equal(await page.evaluate(() => el.style.minHeight), "");
     await show({ fold: false });
     await page.mouse.click(2, 2);
     assert.deepEqual(await now(), [false, true, "true"]);
