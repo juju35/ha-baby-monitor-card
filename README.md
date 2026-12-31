@@ -12,6 +12,9 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/icon.svg" alt="Baby Monitor Card" width="120"></p>
 
+<p align="center">💛 <b>Free and open source.</b> Support my work with a coffee or a <a href="https://github.com/juju35/ha-baby-monitor-card">star on GitHub ⭐</a><br>
+<a href="https://buymeacoffee.com/julienstep9"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="36"></a></p>
+
 <p align="center">
   <a href="https://www.tapo.com/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/tapo.png" alt="Tapo" height="40"></a>&nbsp;&nbsp;
   <a href="https://reolink.com/"><img src="https://raw.githubusercontent.com/juju35/ha-baby-monitor-card/main/images/reolink.png" alt="Reolink" height="40"></a>&nbsp;&nbsp;
