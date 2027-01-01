@@ -109,6 +109,7 @@ export const setup = (s) => {
     "sensor.baby_last_diaper_change": st("sensor.baby_last_diaper_change", new Date(now - 65 * 60000).toISOString(), { device_class: "timestamp" }),
   };
   // Its second lens, closer to the baby
+  if (s.config?.live_permission) states[s.config.live_permission] = { entity_id: s.config.live_permission, state: "on", attributes: {} };
   if (s.lens) states["camera.nursery_telephoto"] = { ...states["camera.nursery"], entity_id: "camera.nursery_telephoto", attributes: { friendly_name: "Nursery Telephoto", entity_picture: picture(day, "70 78 130 73") } };
   const entities = Object.fromEntries(Object.keys(states).map((id) => [id, reg(id, id.endsWith("telephoto") ? { translation_key: "telephoto" } : {})]));
   entities["sensor.baby_last_feeding"] = { entity_id: "sensor.baby_last_feeding", platform: "babybuddy" };

@@ -384,3 +384,64 @@ test("a sensor's last decimals leave the card as it is, full card and mini", { s
   }
   await page.close();
 });
+
+test("live_permission (ha-camera#200): no stream before a press, none without the permission, a new press once it is back", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    const $ = (q) => window.el.shadowRoot.querySelector(q);
+    const config = { ...el._config, live_permission: "binary_sensor.live" };
+    const set = async (state) => {
+      const states = { ...el._hass.states };
+      delete states["binary_sensor.live"];
+      if (state) states["binary_sensor.live"] = { entity_id: "binary_sensor.live", state, attributes: {} };
+      el.hass = { ...el._hass, states };
+      await frames();
+    };
+    const start = async (tag) => {
+      const full = document.createElement(tag);
+      full.setConfig({ ...config, type: `custom:${tag}` });
+      full.hass = el._hass;
+      document.getElementById("root").replaceChildren(full);
+      window.el = full;
+      await set(null);
+    };
+    const full = () => [!!$(".vs > *"), $(".vph")?.textContent.trim() ?? null];
+    const out = { full: [], mini: [] };
+    await start("baby-monitor-card");
+    for (const s of [null, "off", "unknown", "unavailable"]) {
+      await set(s);
+      el._act("live");
+      await frames();
+      out.full.push(full());
+    }
+    await set("on");
+    out.full.push(full());
+    $('[data-v="ask"]').click();
+    await frames();
+    out.full.push(full());
+    await set("off");
+    out.full.push(full());
+    await set("on");
+    out.full.push(full());
+    await start("baby-monitor-mini-card");
+    const mini = () => [!!$(".pop"), $(".mvid .lt")?.textContent ?? null, !!$('[data-k="live"]')];
+    out.mini.push(mini());
+    el._act("live");
+    out.mini.push(mini());
+    await set("on");
+    out.mini.push(mini());
+    $('[data-k="live"]').click();
+    await frames();
+    out.mini.push(mini());
+    await set("unavailable");
+    out.mini.push(mini());
+    await set("on");
+    out.mini.push(mini());
+    return out;
+  });
+  const deny = [false, "Live view not allowed"];
+  const ask = [false, "See live"];
+  assert.deepEqual(r.full, [deny, deny, deny, deny, ask, [true, null], deny, ask]);
+  assert.deepEqual(r.mini, [[false, "Live view not allowed", false], [false, "Live view not allowed", false], [false, "Live", true], [true, "Live", true], [false, "Live view not allowed", false], [false, "Live", true]]);
+  await page.close();
+});
