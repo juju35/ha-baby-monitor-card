@@ -1246,7 +1246,7 @@ class BabyMonitorCard extends RcCard {
       rcOn(this._recs, "bm-recordings-live", () => {
         this._recOpen = false;
         this._syncRecs(this._items);
-        this._skel?.vid.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+        this._skel?.vid.scrollIntoView?.({ block: "nearest", behavior: this._plStill ? "auto" : "smooth" });
       });
       box.appendChild(this._recs);
     }
