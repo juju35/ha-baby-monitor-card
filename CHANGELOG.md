@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **Live view on permission**: `live_permission` names the entity that allows the live view. `on` offers **See live**, which starts with a press; off, missing, unknown or unavailable, no stream is asked. The permission lost while it plays closes the player. On both cards, in the visual editor too (juju35/ha-camera#200).
+
 ## 1.16.2 - 2027-01-01
 
 ### Fixes

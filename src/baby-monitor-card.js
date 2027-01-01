@@ -757,7 +757,8 @@ class BabyMonitorCard extends RcCard {
     this._idle?.stop();
     this._lens2?.stop();
     this._fullQuality(false, true);
-    // Left (another view, a conditional card hidden): the stream stops, the fullscreen ends.
+    // Left (another view, a conditional card hidden): the stream stops, the fullscreen ends, a press is awaited again.
+    this._asked = false;
     this._full = false;
     this._pseudo = false;
     if (this._skel) this._topLayer(this._skel.vid, false);
@@ -1114,7 +1115,7 @@ class BabyMonitorCard extends RcCard {
       return [id, st?.state, st?.last_changed, st?.attributes?.brightness, st?.attributes?.options];
     });
     if (!this._full && this._sirenAsk) this._askSiren(false);
-    const video = [this._full, this._pseudo, this._ptzOpen, this._muted, this._visible, this._playerReady, this._sirenAsk, this._player?.canTalk];
+    const video = [this._full, this._pseudo, this._ptzOpen, this._muted, this._visible, this._playerReady, this._sirenAsk, this._player?.canTalk, this._holds(), this._allowed()];
     if (!this._changed([states, m.status, m.ribbon, m.night, dark, night, this._open, video])) {
       this._updatePlayer(m);
       if (this._recs) this._recs.hass = this._hass;
@@ -1259,10 +1260,25 @@ class BabyMonitorCard extends RcCard {
     return !!m.s("camera") && this._config.show_video !== false;
   }
 
-  // What the video shows: the live stream, the still, or nothing (offline, privacy: a panel says why).
+  // `live_permission` (juju35/ha-camera#200): whether Home Assistant allows the live view now. Only `on` does: an entity
+  // that is off, missing, unknown or unavailable does not. Without the option, always.
+  _allowed() {
+    const id = this._config.live_permission;
+    return !id || this._hass?.states?.[id]?.state === "on";
+  }
+
+  // The camera waits for a press before it plays, allowed or not: no stream is asked. A permission lost, even for a
+  // moment, takes another press.
+  _holds() {
+    if (!this._config.live_permission || this._config.live === false) return false;
+    if (!this._allowed()) this._asked = false;
+    return !this._asked;
+  }
+
+  // What the video shows: the live stream, the still, or nothing (offline, privacy, a press awaited: a panel says why).
   _videoMode(m) {
     const cam = m.s("camera");
-    if (!this._videoShown(m) || bmGone(cam) || m.status === "privacy") return "none";
+    if (!this._videoShown(m) || bmGone(cam) || m.status === "privacy" || this._holds()) return "none";
     return this._config.live !== false && this._visible !== false ? "live" : "still";
   }
 
@@ -1315,6 +1331,8 @@ class BabyMonitorCard extends RcCard {
     if (!vs) return;
     const cam = m.s("camera");
     const mode = this._videoMode(m);
+    // No longer allowed in fullscreen: out of it, where the way back is
+    if (this._full && this._holds()) queueMicrotask(() => this._full && this._toggleFull(false));
     const key = mode === "none" ? "none" : `${mode}:${cam.entity_id}:${m.s("quality")?.state ?? ""}:${this._frigateSource(m)?.key ?? ""}`;
     // Nothing to see any more (offline, privacy): the whole picture when it comes back
     if (mode === "none" && this._pic?.k > 1) this._pic.reset();
@@ -1700,6 +1718,7 @@ class BabyMonitorCard extends RcCard {
     // hide_overlay: live — the motion and sound marks alone, nothing without any
     if (tag === "span" && this._bare.has("live")) return motion || sound ? `<span class="lbl">${motion}${sound}</span>` : "";
     // On a still picture, the button that starts the live view
+    if (tag === "button" && !this._allowed()) return `<span class="lbl"><ha-icon icon="mdi:video-off-outline"></ha-icon><span class="lt">${rcEsc(this._t("live_denied"))}</span>${motion}${sound}</span>`;
     if (tag === "button") return `<button class="lbl" data-k="live" title="${live}"><ha-icon icon="mdi:play"></ha-icon><span class="lt">${live}</span>${motion}${sound}</button>`;
     const said = this._plays ? `<span class="rec"></span><span class="lt">${live}</span>` : `<span class="lt">${rcEsc(this._t("connecting"))}</span>`;
     return `<span class="lbl">${said}${motion}${sound}</span>`;
@@ -1721,6 +1740,10 @@ class BabyMonitorCard extends RcCard {
     const btn = (v, icon, label, extra = "") => `<button class="gl vb" data-v="${v}" title="${rcEsc(label)}" aria-label="${rcEsc(label)}"${extra}><ha-icon icon="${icon}"></ha-icon></button>`;
     if (mode === "none") {
       const privacy = m.status === "privacy";
+      if (!privacy && !bmGone(cam) && this._holds())
+        return this._allowed()
+          ? `<div class="vph"><button class="gl show ask" data-v="ask"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${rcEsc(this._t("see_live"))}</button></div>`
+          : `<div class="vph"><ha-icon icon="mdi:video-off-outline"></ha-icon><span>${rcEsc(this._t("live_denied"))}</span></div>`;
       return `<div class="vph"><ha-icon icon="${privacy ? "mdi:eye-off" : "mdi:cctv-off"}"></ha-icon><span>${rcEsc(this._t(privacy ? "privacy_on" : this._offWord(m)))}</span>
         ${privacy && m.roles.privacy ? `<button class="gl show" data-v="unprivacy">${rcEsc(this._t("show_camera"))}</button>` : ""}</div>`;
     }
@@ -1822,7 +1845,11 @@ class BabyMonitorCard extends RcCard {
     else if (v === "details") rcMoreInfo(this, m.roles.camera);
     else if (v === "full") return this._toggleFull();
     else if (v === "ptz") this._ptzOpen = !this._ptzOpen;
-    else if (v === "unprivacy") rcCall(this._hass, "switch", "turn_off", { entity_id: m.roles.privacy });
+    else if (v === "ask") {
+      this._asked = this._allowed();
+      // The button goes, the video keeps the focus
+      this._skel.vid.focus({ preventScroll: true });
+    } else if (v === "unprivacy") rcCall(this._hass, "switch", "turn_off", { entity_id: m.roles.privacy });
     else if (v === "light" || v === "track") {
       if (!b.classList?.contains("dis")) this._act(v);
     } else if (v === "siren") {
@@ -2027,6 +2054,10 @@ class BabyMonitorCard extends RcCard {
       else rcCall(this._hass, "homeassistant", "toggle", { entity_id: e });
     } else if (k === "live") {
       // Fullscreen live video, or the camera's details when the card shows no video.
+      if (this._holds()) {
+        if (!this._allowed()) return;
+        this._asked = true;
+      }
       if (this._videoMode(m) !== "none") this._toggleFull(true);
       else rcMoreInfo(this, id("camera"));
     } else if (k === "tonight") {
@@ -2185,6 +2216,7 @@ class BabyMonitorCard extends RcCard {
     .vid[idle] :is(.lbl:not(:has(.mot, .snd)), .vtl .seg, .vtr, .vbr, .pad, .lens, .presetsel, .vfb, .unzoom, .lfold, .lpill) { opacity: 0; }
     .vid[locked] :is(.lens2, .vtl .seg, .vtr, .vbr, .pad, .lens, .presetsel, .vfb, .unzoom) { pointer-events: none; }
     .vid.full[idle] { cursor: none; }
+    .gl.ask { display: inline-flex; align-items: center; gap: 6px; } .vph .ask ha-icon { --mdc-icon-size: 20px; }
     .gl.show { padding: 5px 12px; font-size: 12px; cursor: pointer; }
     /* The zoom level, top left (under the preset list when it shows): a tap goes back to the whole picture */
     .unzoom { position: absolute; top: 8px; left: 8px; height: 30px; min-width: 46px; justify-content: center; padding: 0 8px; font-size: 13px; font-weight: 500;
@@ -2447,6 +2479,7 @@ const bmSchema = (booleans) => (lang, hass, config) => [
   // With its formats (YAML, an object): not a text to edit here
   ...(typeof config?.recordings === "object" || config?.recordings === false ? [] : [{ name: "recordings", selector: { text: {} } }]),
   ...(config?.recordings === false ? [] : rcBooleans("recordings_admin_only")),
+  { name: "live_permission", selector: { entity: {} } },
   { name: "night_start", selector: { time: {} } },
   { name: "noise_threshold", selector: { number: { min: 20, max: 120, step: 1, unit_of_measurement: "dB", mode: "box" } } },
   // A Frigate camera: the native one it reads, found by itself unless set
@@ -2578,6 +2611,11 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     return !!this._zoomed;
   }
 
+  // The compact view holds no stream: its picture stays, only the live player needs the permission
+  _holds() {
+    return !!this._zoomed && super._holds();
+  }
+
   // The compact view: the banner, then the camera's picture edge to edge (refreshed every 10 s, no live session
   // held), the sound and the night written on it, and round buttons along its foot (night light, lullaby, microphone,
   // Live). Without a camera, the same lines and buttons under the banner.
@@ -2585,9 +2623,10 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const night = this._night();
     const dark = this._dark();
     const states = Object.values(m.roles).map((id) => [id, this._hass.states[id]?.state, this._hass.states[id]?.last_changed]);
-    if (!this._changed(["mini", states, m.status, m.ribbon, m.night?.cries, m.night?.asleep, this._hist?.at, night, dark])) return;
+    if (!this._changed(["mini", states, m.status, m.ribbon, m.night?.cries, m.night?.asleep, this._hist?.at, night, dark, this._allowed()])) return;
     // The compact view takes the whole card: the full card's parts (and its stream) are rebuilt when zoomed in again.
     this._dropTap();
+    this._asked = false;
     this._skel = null;
     this._dropStream();
     const c = this._config;
@@ -2686,13 +2725,14 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     if (k === "full") return this._fullFromFolded();
     if (k !== "live") return super._act(k);
     if (this._videoMode(this._items) === "none") return super._act(k);
-    this._openPlayer();
+    if (this._allowed()) this._openPlayer();
   }
 
   // Fullscreen from the compact view: the full card's video fullscreen, with all its controls (pan / tilt, night light,
   // tracking, alarm, HD / SD), in the same tap (which the browser asks for); out of it, back to the compact view.
   _fullFromFolded() {
-    if (this._videoMode(this._items) === "none") return;
+    if (this._videoMode(this._items) === "none" || !this._allowed()) return;
+    this._asked = true;
     this._fromFolded = true;
     this._zoomed = true;
     this._sig = null;
@@ -2943,7 +2983,7 @@ class BabyMonitorMiniCard extends rcMini(BabyMonitorCard, "baby-monitor-mini-car
     const pop = this._pop;
     if (!pop) return;
     // (The privacy switch itself, not the status: crying outranks privacy in the status, the camera is private all the same)
-    if (this._visible === false || this._zoomed || !this.isConnected || bmIsOn(this._items?.s?.("privacy"))) {
+    if (this._visible === false || this._zoomed || !this.isConnected || !this._allowed() || bmIsOn(this._items?.s?.("privacy"))) {
       this._closePlayer();
       return;
     }
