@@ -153,7 +153,7 @@ ideal_temperature: [19, 21]
 | `illustration` | boolean | `true` | Both: the illustrated header (a plain header otherwise) |
 | `illustration_style` | string | `monitor` | Both: the picture of the header: `monitor` (the baby on the parent's unit), `crib` (the bed seen from above), `bassinet` or `portrait` (the baby close up) |
 | `illustration_theme` | string | `auto` | Both: `auto` (the Home Assistant theme: dark is night), `day` or `night` |
-| `animations` | boolean | `true` | Both: the *z*, the lights and the waves of the header (still when the system asks for reduced motion) |
+| `animations` | boolean | `true` | Both: the *z*, the lights and the waves of the header (still when the system asks for reduced motion). `false` stops everything that moves in this card, its transitions too |
 | `night_start` | string | `19:00` | Both: when the night of the Tonight strip begins |
 | `noise_threshold` | number | `50` | Both: the level (dB) above which a sound level sensor counts as noise |
 | `ideal_temperature` | list | `[18, 22]` | Advanced (YAML only): `[min, max]` in the sensor's unit (64–72 in °F) |
