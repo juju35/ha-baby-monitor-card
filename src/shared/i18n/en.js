@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Controls from (privacy, PTZ)",
     ed_second_lens: "Second lens",
     ed_live_permission: "Live view only while this is on",
+    ed_live_ask_again: "Ask for the live view again when the page comes back",
     ed_frigate: "Frigate",
     frigate_down: "Frigate unavailable",
     ed_player: "Player",

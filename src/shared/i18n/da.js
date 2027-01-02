@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Styring fra (privatliv, PTZ)",
     ed_second_lens: "Andet objektiv",
     ed_live_permission: "Live kun når den er til",
+    ed_live_ask_again: "Spørg igen om livevisning, når siden vises igen",
     ed_frigate: "Frigate",
     frigate_down: "Frigate utilgængelig",
     ed_player: "Afspiller",

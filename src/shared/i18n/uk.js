@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Керування від (приватність, PTZ)",
     ed_second_lens: "Другий об’єктив",
     ed_live_permission: "Наживо, лише коли ввімкнено",
+    ed_live_ask_again: "Знову запитувати пряму трансляцію після повернення на сторінку",
     ed_frigate: "Frigate",
     frigate_down: "Frigate недоступний",
     ed_player: "Програвач",

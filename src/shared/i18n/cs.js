@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Ovládání z (soukromí, PTZ)",
     ed_second_lens: "Druhý objektiv",
     ed_live_permission: "Živě jen při zapnutí",
+    ed_live_ask_again: "Po návratu na stránku znovu požádat o živý obraz",
     ed_frigate: "Frigate",
     frigate_down: "Frigate nedostupný",
     ed_player: "Přehrávač",

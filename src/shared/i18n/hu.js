@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Vezérlés innen (adatvédelem, PTZ)",
     ed_second_lens: "Második objektív",
     ed_live_permission: "Élőkép csak bekapcsolt állapotnál",
+    ed_live_ask_again: "Élőkép újbóli kérése az oldalra visszatérve",
     ed_frigate: "Frigate",
     frigate_down: "A Frigate nem elérhető",
     ed_player: "Lejátszó",

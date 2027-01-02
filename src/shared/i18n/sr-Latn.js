@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Kontrole iz (privatnost, PTZ)",
     ed_second_lens: "Drugi objektiv",
     ed_live_permission: "Uživo samo kad je uključeno",
+    ed_live_ask_again: "Ponovo traži prenos uživo po povratku na stranicu",
     ed_frigate: "Frigate",
     frigate_down: "Frigate nedostupan",
     ed_player: "Plejer",

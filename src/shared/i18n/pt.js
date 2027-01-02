@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Controlos de (privacidade, PTZ)",
     ed_second_lens: "Segunda lente",
     ed_live_permission: "Direto só com isto ligado",
+    ed_live_ask_again: "Pedir de novo o direto ao voltar à página",
     ed_frigate: "Frigate",
     frigate_down: "Frigate indisponível",
     ed_player: "Leitor",

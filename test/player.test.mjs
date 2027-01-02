@@ -445,3 +445,51 @@ test("live_permission (ha-camera#200): no stream before a press, none without th
   assert.deepEqual(r.mini, [[false, "Live view not allowed", false], [false, "Live view not allowed", false], [false, "Live", true], [true, "Live", true], [false, "Live view not allowed", false], [false, "Live", true]]);
   await page.close();
 });
+
+test("live_ask_again (ha-camera#203): the page hidden closes the live view, which waits for a press", { skip }, async () => {
+  const page = await mount();
+  const r = await page.evaluate(async () => {
+    const $ = (q) => window.el.shadowRoot.querySelector(q);
+    const show = async (hidden) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await frames();
+    };
+    const start = async (tag) => {
+      const card = document.createElement(tag);
+      card.setConfig({ ...el._config, type: `custom:${tag}`, live_ask_again: true });
+      card.hass = el._hass;
+      document.getElementById("root").replaceChildren(card);
+      window.el = card;
+      await frames();
+    };
+    const full = () => [!!$(".vs > *"), $(".vph")?.textContent.trim() ?? null];
+    const out = { full: [], mini: [] };
+    await start("baby-monitor-card");
+    out.full.push(full());
+    el._onScreen = false;
+    el._setVisible();
+    el._onScreen = true;
+    el._setVisible();
+    await frames();
+    out.full.push(full());
+    await show(true);
+    await show(false);
+    out.full.push(full());
+    $('[data-v="ask"]').click();
+    await frames();
+    out.full.push(full());
+    await start("baby-monitor-mini-card");
+    for (let i = 0; i < 2; i++) {
+      $('[data-k="live"]').click();
+      await frames();
+      out.mini.push(!!$(".pop"));
+      await show(true);
+      await show(false);
+      out.mini.push(!!$(".pop"));
+    }
+    return out;
+  });
+  assert.deepEqual(r, { full: [[true, null], [true, null], [false, "See live"], [true, null]], mini: [true, false, true, false] });
+  await page.close();
+});
