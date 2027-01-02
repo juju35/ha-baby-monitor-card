@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Controlli da (privacy, PTZ)",
     ed_second_lens: "Secondo obiettivo",
     ed_live_permission: "Diretta solo quando è acceso",
+    ed_live_ask_again: "Richiedere di nuovo la diretta al ritorno sulla pagina",
     ed_frigate: "Frigate",
     frigate_down: "Frigate non disponibile",
     ed_player: "Lettore",

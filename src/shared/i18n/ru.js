@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Управление от (приватность, PTZ)",
     ed_second_lens: "Второй объектив",
     ed_live_permission: "Эфир, только когда включено",
+    ed_live_ask_again: "Снова запрашивать прямой эфир при возврате на страницу",
     ed_frigate: "Frigate",
     frigate_down: "Frigate недоступен",
     ed_player: "Плеер",

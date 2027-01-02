@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Vadība no (privātums, PTZ)",
     ed_second_lens: "Otrais objektīvs",
     ed_live_permission: "Tiešraide tikai, kad ieslēgts",
+    ed_live_ask_again: "Atgriežoties lapā, tiešraidi prasīt vēlreiz",
     ed_frigate: "Frigate",
     frigate_down: "Frigate nav pieejams",
     ed_player: "Atskaņotājs",

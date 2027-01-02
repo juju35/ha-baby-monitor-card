@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Styrning från (integritet, PTZ)",
     ed_second_lens: "Andra objektivet",
     ed_live_permission: "Live bara när den är på",
+    ed_live_ask_again: "Be om livebilden igen när sidan visas på nytt",
     ed_frigate: "Frigate",
     frigate_down: "Frigate inte tillgänglig",
     ed_player: "Spelare",

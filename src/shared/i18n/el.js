@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Χειρισμός από (απόρρητο, PTZ)",
     ed_second_lens: "Δεύτερος φακός",
     ed_live_permission: "Ζωντανά μόνο όταν είναι ενεργό",
+    ed_live_ask_again: "Νέο αίτημα για ζωντανή εικόνα κατά την επιστροφή στη σελίδα",
     ed_frigate: "Frigate",
     frigate_down: "Το Frigate δεν είναι διαθέσιμο",
     ed_player: "Αναπαραγωγή",

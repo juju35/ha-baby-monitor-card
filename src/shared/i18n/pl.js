@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Sterowanie z (prywatność, PTZ)",
     ed_second_lens: "Drugi obiektyw",
     ed_live_permission: "Na żywo tylko, gdy włączone",
+    ed_live_ask_again: "Pytaj ponownie o podgląd na żywo po powrocie na stronę",
     ed_frigate: "Frigate",
     frigate_down: "Frigate niedostępny",
     ed_player: "Odtwarzacz",

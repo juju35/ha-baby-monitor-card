@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Управление от (поверителност, PTZ)",
     ed_second_lens: "Втори обектив",
     ed_live_permission: "На живо само когато е включено",
+    ed_live_ask_again: "Искай отново предаването на живо при връщане на страницата",
     ed_frigate: "Frigate",
     frigate_down: "Frigate е недостъпен",
     ed_player: "Плейър",

@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Steuerung von (Privatsphäre, PTZ)",
     ed_second_lens: "Zweites Objektiv",
     ed_live_permission: "Live nur, wenn eingeschaltet",
+    ed_live_ask_again: "Live-Ansicht bei Rückkehr zur Seite erneut anfordern",
     ed_frigate: "Frigate",
     frigate_down: "Frigate nicht verfügbar",
     ed_player: "Player",

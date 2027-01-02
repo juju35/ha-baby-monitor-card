@@ -655,6 +655,7 @@ class BabyMonitorCard extends RcCard {
     overlay_timeout: 0,
     show_tonight: true,
     recordings_admin_only: false,
+    live_ask_again: false,
     night_start: "19:00",
     noise_threshold: 50,
   };
@@ -703,7 +704,10 @@ class BabyMonitorCard extends RcCard {
     });
     this._outside.on();
     // The stream plays only while the card is on screen and the page shown (phone locked, other tab: stopped).
-    this._onVisibility ??= () => this._setVisible();
+    this._onVisibility ??= () => {
+      if (document.hidden) this._askAgain();
+      this._setVisible();
+    };
     document.addEventListener("visibilitychange", this._onVisibility);
     this._onFsChange ??= () => {
       if (this._full && !this._pseudo && !document.fullscreenElement) this._toggleFull(false);
@@ -758,7 +762,7 @@ class BabyMonitorCard extends RcCard {
     this._lens2?.stop();
     this._fullQuality(false, true);
     // Left (another view, a conditional card hidden): the stream stops, the fullscreen ends, a press is awaited again.
-    this._asked = false;
+    this._asked = this._again = false;
     this._full = false;
     this._pseudo = false;
     if (this._skel) this._topLayer(this._skel.vid, false);
@@ -1270,9 +1274,21 @@ class BabyMonitorCard extends RcCard {
   // The camera waits for a press before it plays, allowed or not: no stream is asked. A permission lost, even for a
   // moment, takes another press.
   _holds() {
-    if (!this._config.live_permission || this._config.live === false) return false;
+    if ((!this._config.live_permission && !this._again) || this._config.live === false) return false;
     if (!this._allowed()) this._asked = false;
     return !this._asked;
+  }
+
+  // `live_ask_again` (juju35/ha-camera#203): the page hidden (phone locked, another app or tab) closes the live view,
+  // picture in picture included, and it waits for a press; an answer that comes meanwhile starts nothing.
+  _askAgain() {
+    if (this._config.live_ask_again !== true) return;
+    const pip = document.pictureInPictureElement;
+    if (pip && bmFindMedia(this._skel?.vs, "video") === pip) this._pip();
+    this._again = true;
+    this._asked = false;
+    this._sig = null;
+    this._render();
   }
 
   // What the video shows: the live stream, the still, or nothing (offline, privacy, a press awaited: a panel says why).
@@ -2480,6 +2496,7 @@ const bmSchema = (booleans) => (lang, hass, config) => [
   ...(typeof config?.recordings === "object" || config?.recordings === false ? [] : [{ name: "recordings", selector: { text: {} } }]),
   ...(config?.recordings === false ? [] : rcBooleans("recordings_admin_only")),
   { name: "live_permission", selector: { entity: {} } },
+  ...rcBooleans("live_ask_again"),
   { name: "night_start", selector: { time: {} } },
   { name: "noise_threshold", selector: { number: { min: 20, max: 120, step: 1, unit_of_measurement: "dB", mode: "box" } } },
   // A Frigate camera: the native one it reads, found by itself unless set

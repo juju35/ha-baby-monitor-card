@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Bediening van (privacy, PTZ)",
     ed_second_lens: "Tweede lens",
     ed_live_permission: "Livebeeld alleen als dit aan is",
+    ed_live_ask_again: "Livebeeld opnieuw vragen bij terugkeer op de pagina",
     ed_frigate: "Frigate",
     frigate_down: "Frigate niet beschikbaar",
     ed_player: "Speler",

@@ -151,6 +151,7 @@ export default {
     ed_controls_from: "Comenzi de la (confidențialitate, PTZ)",
     ed_second_lens: "Al doilea obiectiv",
     ed_live_permission: "Live doar când este pornit",
+    ed_live_ask_again: "Cere din nou imaginea live la revenirea în pagină",
     ed_frigate: "Frigate",
     frigate_down: "Frigate indisponibil",
     ed_player: "Player",
